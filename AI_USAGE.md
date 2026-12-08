@@ -28,6 +28,8 @@ catatan di memory.
   compose, dan dokumen.
 - Komponen UI awal: `button.tsx` ditulis mengikuti pola shadcn; `badge.tsx` diambil dari
   registry `@shadcn` lewat MCP/CLI lalu dirapikan manual.
+- Modul ingestion Fase 1: schema Zod, service idempotensi, controller, repository, dan
+  test (unit + e2e) — ditinjau manual terhadap kontrak brief.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
@@ -39,6 +41,7 @@ catatan di memory.
 | Worker restart terus (`exit 0`) | context Nest tanpa handle apa pun | ping DB saat start + heartbeat interval | `docker compose ps` → `Up` stabil |
 | Test e2e tidak pernah jalan | `.dockerignore` mengecualikan `test/`; nama `*-spec.ts` tidak cocok pola Bun | hapus exclusion, rename `*.spec.ts` | 3 test lulus |
 | `badge.tsx` gagal typecheck | CLI menulis `import { cn } from "cn"` | ganti ke `@/lib/utils` | typecheck + lint + build lulus |
+| Compose membawa kredensial default | fallback `postgres:postgres` di YAML dan `.env.example` | hapus fallback; `env_file: .env` + placeholder `change-me-local` | `docker compose config` lulus; env container terisi dari `.env`; image tanpa `.env` |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.

@@ -154,12 +154,12 @@ table in the same commit.
 | Stop | `docker compose down` |
 | Reset database and volumes | `docker compose down -v` |
 | Backend tests | `docker compose --profile test run --rm --build api-test bun test` |
-| One backend test | `docker compose --profile test run --rm api-test bun test test/health.e2e.spec.ts` |
+| One backend test | `docker compose --profile test run --rm --build api-test bun test test/health.e2e.spec.ts` |
 | Cross-service e2e | `bun test tests/` (host, against the running stack) |
-| Backend lint | `docker compose --profile test run --rm api-test bun run lint` |
-| Backend format | `docker compose --profile test run --rm api-test bun run format` |
-| Backend typecheck | `docker compose --profile test run --rm api-test bun run typecheck` |
-| Backend build | `docker compose --profile test run --rm api-test bun run build` |
+| Backend lint | `docker compose --profile test run --rm --build api-test bun run lint` |
+| Backend format | `docker compose --profile test run --rm --build api-test bun run format` |
+| Backend typecheck | `docker compose --profile test run --rm --build api-test bun run typecheck` |
+| Backend build | `docker compose --profile test run --rm --build api-test bun run build` |
 | Apply migrations | `docker compose exec api bun dist/database/migrate.js` |
 | New migration | `docker compose --profile test run --rm api-test bunx drizzle-kit generate --name <name>` |
 | Seed demo data | `docker compose exec api bun dist/database/seed.js` |
@@ -168,8 +168,8 @@ table in the same commit.
 | Initialize shadcn (once) | `cd frontend && bunx shadcn@latest init` |
 | Add shadcn component | `cd frontend && bunx shadcn@latest add <component>` |
 | Frontend tests | `docker compose --profile test run --rm --build web-test bunx vitest run` |
-| Frontend typecheck | `docker compose --profile test run --rm web-test bun run typecheck` |
-| Frontend lint | `docker compose --profile test run --rm web-test bun run lint` |
+| Frontend typecheck | `docker compose --profile test run --rm --build web-test bun run typecheck` |
+| Frontend lint | `docker compose --profile test run --rm --build web-test bun run lint` |
 
 Notes:
 
@@ -212,7 +212,7 @@ must never import, call, or require them.
 Intended flow:
 
 ```
-webhook -> api (validate, insert raw message, insert pending sync rows) -> 202
+webhook -> api (validate, insert raw message, status=received) -> 202
                  |
                  v
              worker: claim pending triage -> LLM or fallback -> persist result
@@ -412,6 +412,8 @@ Docs ship in the same commit as the change. "I will document it later" is not al
 - Let an LLM response reach the database or UI without schema validation.
 - Put the database client or a secret in frontend code.
 - Commit secrets, tokens, real phone numbers, or production data.
+- Bake `.env` files into images: `.dockerignore` excludes `.env*`, and compose requires
+  credentials from `.env` instead of shipping defaults.
 
 **Known pitfalls in this environment:**
 

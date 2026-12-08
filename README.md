@@ -4,10 +4,10 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 0 — fondasi arsitektur.**
-> Yang sudah ada: API `GET /api/health`, skema database + migrasi, worker kosong,
-> dashboard status, dan Docker Compose. Logika ingest, triase, dan sinkronisasi menyusul
-> di fase berikutnya.
+> **Status: Fase 1 — ingest webhook.**
+> Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
+> idempotensi), skema database + migrasi, worker kosong, dashboard status, dan Docker
+> Compose. Triase dan sinkronisasi menyusul di fase berikutnya.
 
 ## Arsitektur singkat
 
@@ -57,12 +57,12 @@ docker compose logs -f api worker web
 
 # test backend (butuh db sehat)
 docker compose --profile test run --rm --build api-test bun test
-docker compose --profile test run --rm api-test bun run typecheck
-docker compose --profile test run --rm api-test bun run lint
+docker compose --profile test run --rm --build api-test bun run typecheck
+docker compose --profile test run --rm --build api-test bun run lint
 
 # test frontend
 docker compose --profile test run --rm --build web-test bunx vitest run
-docker compose --profile test run --rm web-test bun run typecheck
+docker compose --profile test run --rm --build web-test bun run typecheck
 
 # migrasi
 docker compose exec api bun src/database/migrate.ts
@@ -74,6 +74,32 @@ docker compose exec api bunx drizzle-kit generate --name <name>
 Semua variabel dibaca sekali oleh skema Zod di `backend/src/common/config/config.schema.ts`.
 Lihat [`.env.example`](.env.example). Default aman: `LLM_PROVIDER=mock`,
 `NOTION_MODE=mock`, `WHATSAPP_MODE=mock` — tidak perlu API key untuk menjalankan stack.
+
+Compose mengimpor file `.env` lewat `env_file`, jadi nilai tidak ditulis di YAML dan tidak
+ikut ke dalam image. `.env` tidak pernah di-commit; repo hanya berisi `.env.example`
+dengan placeholder.
+
+## API
+
+### `POST /api/webhooks/incoming-message`
+
+Menerima pesan pelanggan. `202` untuk pesan baru, `200` untuk `message_id` yang sudah
+pernah diterima (tanpa baris kedua), `422` untuk payload tidak valid.
+
+```bash
+curl -i http://localhost:3000/api/webhooks/incoming-message \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "message_id": "MSG-2026-001",
+    "sender_phone": "+6281234567890",
+    "customer_name": "Budi Santoso",
+    "message_text": "Aplikasi selalu force close saat saya klik tombol bayar!",
+    "timestamp": "2026-11-30T10:00:00Z"
+  }'
+```
+
+Aturan: `sender_phone` harus E.164, `timestamp` ISO 8601 dengan `Z`, `message_text`
+maksimal 4000 karakter.
 
 ## Struktur
 

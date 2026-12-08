@@ -37,14 +37,16 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 
 ## Alur
 
-### Sekarang (Fase 0)
+### Sekarang (Fase 1)
 
 1. `GET /api/health` → cek `select 1` ke database.
 2. Database tidak tersedia → `503` dengan `db: down`.
+3. `POST /api/webhooks/incoming-message` → validasi Zod → simpan sebagai `received`.
+   Pesan baru `202`; `message_id` duplikat `200` tanpa baris kedua; payload invalid `422`.
 
 ### Target (fase berikutnya)
 
-1. Webhook masuk → validasi Zod → simpan mentah → tulis baris sync `pending` → `202`.
+1. Webhook masuk → validasi Zod → simpan mentah (`received`) → `202`.
 2. Worker mengklaim pekerjaan (`FOR UPDATE SKIP LOCKED`), memanggil LLM atau fallback.
 3. Hasil disimpan; `high`/`critical` menulis baris sync untuk Notion dan WhatsApp.
 4. Worker mengirim per channel dengan timeout, backoff, dan batas percobaan.
@@ -66,4 +68,3 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 - Tanpa Redis/BullMQ: Postgres adalah antrean.
 - Tanpa auth/RBAC, WebSocket, dan integrasi nyata pada fase ini.
 - Tanpa kode Laravel; hanya kontrak `POST /api/incidents/order-status`.
-

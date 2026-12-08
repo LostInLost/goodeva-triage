@@ -3,12 +3,14 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
+import { migrateTestDatabase, testDatabaseUrl } from './helpers/test-database';
 
 describe('GET /api/health', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL ??= 'postgres://postgres:postgres@localhost:5432/triage';
+    process.env.DATABASE_URL = testDatabaseUrl();
+    await migrateTestDatabase();
 
     const { AppModule } = await import('../src/app.module');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
