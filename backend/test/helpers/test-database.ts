@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import { incomingMessages, triageResults } from '../../src/database/schema';
+import { incomingMessages, syncAttempts, triageResults } from '../../src/database/schema';
 
 export function testDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
@@ -84,4 +84,54 @@ export async function getTriageResult(messageRowId: string) {
       .limit(1);
     return row;
   });
+}
+
+export async function insertTriagedMessage(values: {
+  urgency?: 'low' | 'medium' | 'high' | 'critical';
+  messageText?: string;
+}): Promise<{ id: string }> {
+  return withDatabase(async (db) => {
+    const [message] = await db
+      .insert(incomingMessages)
+      .values({
+        messageId: crypto.randomUUID(),
+        senderPhone: '+6281234567890',
+        customerName: 'Test Customer',
+        messageText: values.messageText ?? 'Aplikasi force close saat klik bayar',
+        receivedAt: new Date('2026-11-30T10:00:00Z'),
+        rawPayload: {},
+        status: 'triaged',
+      })
+      .returning({ id: incomingMessages.id });
+
+    await db.insert(triageResults).values({
+      messageId: message.id,
+      category: 'bug',
+      sentiment: 'negative',
+      urgency: values.urgency ?? 'high',
+      summary: 'Test summary',
+      source: 'llm',
+    });
+
+    return message;
+  });
+}
+
+export async function insertSyncAttempt(
+  messageRowId: string,
+  channel: 'notion' | 'whatsapp',
+): Promise<{ id: string }> {
+  return withDatabase(async (db) => {
+    const [row] = await db
+      .insert(syncAttempts)
+      .values({ messageId: messageRowId, channel })
+      .returning({ id: syncAttempts.id });
+    return row;
+  });
+}
+
+export async function listSyncAttempts(messageRowId: string) {
+  return withDatabase(async (db) =>
+    db.select().from(syncAttempts).where(eq(syncAttempts.messageId, messageRowId)),
+  );
 }

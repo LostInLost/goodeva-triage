@@ -8,6 +8,7 @@ import {
   type LlmCompletion,
   type LlmProvider,
 } from './llm/llm-provider';
+import type { SyncChannel } from '../integrations/sync-adapter';
 
 @Injectable()
 export class TriageService {
@@ -59,6 +60,10 @@ export class TriageService {
 
     const source = output ? 'llm' : 'fallback';
     const result = output ?? classifyMessage(text);
+    const channels: SyncChannel[] =
+      result.urgency === 'high' || result.urgency === 'critical'
+        ? ['notion', 'whatsapp']
+        : [];
 
     await this.repository.saveResult({
       messageRowId,
@@ -67,6 +72,7 @@ export class TriageService {
       rawResponse,
       model: completion?.model ?? null,
       latencyMs: Date.now() - startedAt,
+      channels,
     });
   }
 
@@ -75,4 +81,3 @@ export class TriageService {
     return parsed.success ? parsed.data : null;
   }
 }
-

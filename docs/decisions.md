@@ -88,3 +88,17 @@ satu repair, lalu jatuh ke `classifyMessage()` deterministik. Semua hasil menyim
 **Konsekuensi.** Tidak ada panggilan jaringan pada test maupun `docker compose up`.
 Provider HTTP nyata tinggal mengimplementasikan interface yang sama tanpa mengubah
 service, dan test dapat menyuntik provider palsu lewat token yang sama.
+
+## ADR-010 — Retry sinkronisasi: backoff eksponensial, dead letter, lease
+
+**Konteks.** Notion/WhatsApp bisa gagal sementara (429/500) atau membuat worker mati di
+tengah pengiriman. Notifikasi yang dijanjikan ke pelanggan tidak boleh hilang diam-diam.
+
+**Keputusan.** `sync_attempts` menyimpan `attempts`, `last_error`, `next_retry_at`, dan
+`leased_at`. Klaim memakai `FOR UPDATE SKIP LOCKED`; setiap klaim menaikkan `attempts`
+dan menyetel lease. Gagal → `failed` dengan backoff eksponensial + jitter; mencapai
+`SYNC_MAX_ATTEMPTS` → `dead`. Sweep mengembalikan baris `sending` yang lease-nya lewat
+`2 × SYNC_LEASE_MS` ke `pending`.
+
+**Konsekuensi.** Retry terlihat di database dan bisa diuji tanpa `sleep`; `dead` adalah
+status terminal yang nanti bisa di-retry manual dari dashboard.

@@ -15,6 +15,9 @@ export const envSchema = z.object({
   NOTION_MODE: z.enum(['mock', 'real']).default('mock'),
   WHATSAPP_MODE: z.enum(['mock', 'real']).default('mock'),
   TRIAGE_POLL_MS: z.coerce.number().int().positive().default(1000),
+  SYNC_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  SYNC_POLL_MS: z.coerce.number().int().positive().default(1000),
+  SYNC_LEASE_MS: z.coerce.number().int().positive().default(60_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

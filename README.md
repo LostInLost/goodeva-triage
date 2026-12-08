@@ -4,11 +4,11 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 2 — triase otomatis.**
+> **Status: Fase 3 — sinkronisasi dengan retry.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
-> idempotensi), worker triase (claim `FOR UPDATE SKIP LOCKED`, LLM mock, validasi output,
-> fallback deterministik), skema database + migrasi, dashboard status, dan Docker Compose.
-> Sinkronisasi Notion/WhatsApp menyusul di fase berikutnya.
+> idempotensi), worker triase (LLM mock, validasi output, fallback deterministik), dan
+> worker sinkronisasi (Notion/WhatsApp mock, retry backoff, dead letter, lease) untuk
+> urgency high/critical. Dashboard operasional menyusul di fase berikutnya.
 
 ## Arsitektur singkat
 

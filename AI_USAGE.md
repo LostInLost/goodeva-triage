@@ -33,6 +33,9 @@ catatan di memory.
 - Modul triase Fase 2: interface `LlmProvider`, mock provider, parser JSON + code fence,
   fallback deterministik, repository claim `SKIP LOCKED`, worker polling, dan test
   skenario 4–8.
+- Modul sync Fase 3: adapter Notion/WhatsApp mock, kebijakan backoff + dead letter,
+  claim/lease `SKIP LOCKED`, enqueue dari triase untuk urgency tinggi, dan test
+  skenario 9–12 serta 15.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

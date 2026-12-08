@@ -3,7 +3,8 @@ import { asc, eq } from 'drizzle-orm';
 import type { DbHandle } from '../../database/client';
 import { DB } from '../../database/database.module';
 import type { IncomingMessageRow } from '../../database/repositories/incoming-messages.repository';
-import { incomingMessages, triageResults } from '../../database/schema';
+import { incomingMessages, syncAttempts, triageResults } from '../../database/schema';
+import type { SyncChannel } from '../integrations/sync-adapter';
 import type { TriageOutput } from './triage.schema';
 
 export interface SaveTriageInput {
@@ -13,6 +14,7 @@ export interface SaveTriageInput {
   rawResponse: string | null;
   model: string | null;
   latencyMs: number;
+  channels: SyncChannel[];
 }
 
 @Injectable()
@@ -60,6 +62,18 @@ export class TriageRepository {
         .update(incomingMessages)
         .set({ status: 'triaged', updatedAt: new Date() })
         .where(eq(incomingMessages.id, input.messageRowId));
+
+      if (input.channels.length > 0) {
+        await tx
+          .insert(syncAttempts)
+          .values(
+            input.channels.map((channel) => ({
+              messageId: input.messageRowId,
+              channel,
+            })),
+          )
+          .onConflictDoNothing();
+      }
     });
   }
 

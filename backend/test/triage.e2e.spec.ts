@@ -11,6 +11,7 @@ import {
   getMessage,
   getTriageResult,
   insertIncomingMessage,
+  listSyncAttempts,
   migrateTestDatabase,
   testDatabaseUrl,
   truncateAll,
@@ -138,5 +139,27 @@ describe('triage pipeline', () => {
 
     expect(provider.calls).toBe(2);
     expect(await getTriageResult(id)).toMatchObject({ category: 'bug', source: 'llm' });
+  });
+
+  it('enqueues notion and whatsapp syncs for high urgency', async () => {
+    const { id } = await insertIncomingMessage({});
+    provider.queue({ text: JSON.stringify(validOutput) });
+
+    await triage.processNext();
+
+    const rows = await listSyncAttempts(id);
+    expect(rows.map((row) => row.channel).sort()).toEqual(['notion', 'whatsapp']);
+    expect(rows.every((row) => row.status === 'pending')).toBe(true);
+  });
+
+  it('does not enqueue syncs for low urgency', async () => {
+    const { id } = await insertIncomingMessage({
+      messageText: 'Jam operasional layanan pelanggan jam berapa?',
+    });
+    provider.queue({ text: JSON.stringify({ ...validOutput, urgency: 'low' }) });
+
+    await triage.processNext();
+
+    expect(await listSyncAttempts(id)).toHaveLength(0);
   });
 });

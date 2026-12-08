@@ -37,7 +37,7 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 
 ## Alur
 
-### Sekarang (Fase 2)
+### Sekarang (Fase 3)
 
 1. `GET /api/health` → cek `select 1` ke database.
 2. Database tidak tersedia → `503` dengan `db: down`.
@@ -47,6 +47,12 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
    panggil LLM (default mock), validasi output dengan Zod, satu kali repair, lalu simpan
    `triage_results` dan ubah status ke `triaged`. Kegagalan provider → fallback
    deterministik dengan `source = fallback`.
+5. Bila urgency `high`/`critical`, triase menulis dua baris `sync_attempts` (`notion`,
+   `whatsapp`) dalam transaksi yang sama.
+6. Worker sync klaim baris `pending`/`failed` yang due dengan `FOR UPDATE SKIP LOCKED`,
+   set `sending` + `leased_at`, panggil adapter. Sukses → `sent` + `external_id`;
+   gagal → `failed` + backoff, atau `dead` setelah `SYNC_MAX_ATTEMPTS`. Baris `sending`
+   yang lease-nya kedaluwarsa dikembalikan ke `pending` oleh sweep.
 
 ### Target (fase berikutnya)
 
