@@ -102,3 +102,16 @@ dan menyetel lease. Gagal → `failed` dengan backoff eksponensial + jitter; men
 
 **Konsekuensi.** Retry terlihat di database dan bisa diuji tanpa `sleep`; `dead` adalah
 status terminal yang nanti bisa di-retry manual dari dashboard.
+
+## ADR-011 — Override manual dan retry dari dashboard
+
+**Konteks.** Tim operasi perlu mengoreksi kategori AI dan memaksa pengiriman ulang tanpa
+mengubah data secara langsung di database.
+
+**Keputusan.** Override menulis `category` + `source = 'manual'` pada `triage_results`
+dan menambahkan entri `audit_log` berisi before/after. Retry hanya menerima status
+`failed` atau `dead`, lalu mengembalikan baris ke `pending` dengan `attempts = 0`;
+status lain ditolak `409`, sehingga klik kedua tidak menghasilkan retry kedua.
+
+**Konsekuensi.** Semua perubahan manual dapat ditelusuri dari `audit_log`, dan retry
+aman dilakukan berulang kali oleh operator.

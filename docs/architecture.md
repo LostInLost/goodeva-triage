@@ -37,7 +37,7 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 
 ## Alur
 
-### Sekarang (Fase 3)
+### Sekarang (Fase 4)
 
 1. `GET /api/health` → cek `select 1` ke database.
 2. Database tidak tersedia → `503` dengan `db: down`.
@@ -53,6 +53,9 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
    set `sending` + `leased_at`, panggil adapter. Sukses → `sent` + `external_id`;
    gagal → `failed` + backoff, atau `dead` setelah `SYNC_MAX_ATTEMPTS`. Baris `sending`
    yang lease-nya kedaluwarsa dikembalikan ke `pending` oleh sweep.
+7. Dashboard membaca metrics + feed (join pesan, triase, sync), mengubah kategori
+   (mencatat `audit_log`), dan me-retry sync `failed`/`dead` menjadi `pending`
+   (menolak dengan `409` bila status tidak bisa di-retry).
 
 ### Target (fase berikutnya)
 

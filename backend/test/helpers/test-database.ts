@@ -2,7 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import { incomingMessages, syncAttempts, triageResults } from '../../src/database/schema';
+import {
+  auditLog,
+  incomingMessages,
+  syncAttempts,
+  triageResults,
+} from '../../src/database/schema';
 
 export function testDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
@@ -120,11 +125,12 @@ export async function insertTriagedMessage(values: {
 export async function insertSyncAttempt(
   messageRowId: string,
   channel: 'notion' | 'whatsapp',
+  status: 'pending' | 'failed' | 'dead' | 'sent' = 'pending',
 ): Promise<{ id: string }> {
   return withDatabase(async (db) => {
     const [row] = await db
       .insert(syncAttempts)
-      .values({ messageId: messageRowId, channel })
+      .values({ messageId: messageRowId, channel, status })
       .returning({ id: syncAttempts.id });
     return row;
   });
@@ -133,5 +139,11 @@ export async function insertSyncAttempt(
 export async function listSyncAttempts(messageRowId: string) {
   return withDatabase(async (db) =>
     db.select().from(syncAttempts).where(eq(syncAttempts.messageId, messageRowId)),
+  );
+}
+
+export async function listAuditEntries(entityId: string) {
+  return withDatabase(async (db) =>
+    db.select().from(auditLog).where(eq(auditLog.entityId, entityId)),
   );
 }

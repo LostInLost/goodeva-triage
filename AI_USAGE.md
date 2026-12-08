@@ -36,6 +36,8 @@ catatan di memory.
 - Modul sync Fase 3: adapter Notion/WhatsApp mock, kebijakan backoff + dead letter,
   claim/lease `SKIP LOCKED`, enqueue dari triase untuk urgency tinggi, dan test
   skenario 9–12 serta 15.
+- Modul dashboard Fase 4: endpoint metrics/feed/override/retry, komponen Next.js
+  (metrics cards, feed, filter, form override, tombol retry), dan test skenario 13–14.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

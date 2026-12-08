@@ -4,11 +4,11 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 3 — sinkronisasi dengan retry.**
+> **Status: Fase 4 — dashboard operasional.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
-> idempotensi), worker triase (LLM mock, validasi output, fallback deterministik), dan
-> worker sinkronisasi (Notion/WhatsApp mock, retry backoff, dead letter, lease) untuk
-> urgency high/critical. Dashboard operasional menyusul di fase berikutnya.
+> idempotensi), worker triase (LLM mock, validasi output, fallback deterministik), worker
+> sinkronisasi (Notion/WhatsApp mock, retry backoff, dead letter, lease), serta dashboard
+> Next.js untuk metrics, incident feed, override kategori, dan retry sync.
 
 ## Arsitektur singkat
 
@@ -101,6 +101,18 @@ curl -i http://localhost:3000/api/webhooks/incoming-message \
 
 Aturan: `sender_phone` harus E.164, `timestamp` ISO 8601 dengan `Z`, `message_text`
 maksimal 4000 karakter.
+
+### Dashboard
+
+| Endpoint | Fungsi |
+|---|---|
+| `GET /api/dashboard/metrics` | Hitungan pesan, triase per kategori/urgensi, status sync |
+| `GET /api/dashboard/incidents` | Feed dengan filter `category`, `urgency`, `status`, `limit`, `offset` |
+| `PATCH /api/dashboard/incidents/:id/triage` | Override kategori (`source=manual`, tercatat di `audit_log`) |
+| `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
+
+UI tersedia di `http://localhost:3001`: metrics cards, filter feed, form override per
+insiden, dan tombol retry pada sync yang gagal.
 
 ## Struktur
 

@@ -6,6 +6,7 @@ import { HealthModule } from './modules/health/health.module';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { TriageModule } from './modules/triage/triage.module';
 import { SyncModule } from './modules/sync/sync.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SyncModule } from './modules/sync/sync.module';
     IngestionModule,
     TriageModule,
     SyncModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}
