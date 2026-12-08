@@ -43,4 +43,32 @@ describe('createLlmProvider', () => {
       createLlmProvider({ provider: 'openai', apiKey: 'key' }, quietLogger),
     ).toBeInstanceOf(MockLlmProvider);
   });
+
+  it('generates a session id for OpenCode Go and passes an explicit one through', () => {
+    const openCode = createLlmProvider(
+      {
+        provider: 'openai',
+        apiKey: 'key',
+        model: 'beam-contributor',
+        baseUrl: 'https://opencode.ai/inference/go/v1',
+      },
+      quietLogger,
+    ) as OpenAiCompatibleProvider;
+
+    expect(openCode.sessionId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+
+    const explicit = createLlmProvider(
+      {
+        provider: 'openai',
+        apiKey: 'key',
+        model: 'gpt-test',
+        sessionId: '00000000-0000-4000-8000-000000000002',
+      },
+      quietLogger,
+    ) as OpenAiCompatibleProvider;
+
+    expect(explicit.sessionId).toBe('00000000-0000-4000-8000-000000000002');
+  });
 });

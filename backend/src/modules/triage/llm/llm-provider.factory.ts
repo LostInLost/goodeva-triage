@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { LlmProvider } from './llm-provider';
 import { MockLlmProvider } from './mock-llm.provider';
 import { OpenAiCompatibleProvider } from './openai-compatible.provider';
@@ -15,6 +16,7 @@ export interface LlmProviderSettings {
   model?: string;
   baseUrl?: string;
   timeoutMs?: number;
+  sessionId?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -45,7 +47,10 @@ export function createLlmProvider(
     model: settings.model,
     providerName: settings.provider,
     timeoutMs: settings.timeoutMs ?? 20_000,
+    // OpenCode Go inference rejects requests without a session header; other
+    // OpenAI-compatible providers ignore it, so we only add it when relevant.
+    sessionId:
+      settings.sessionId ?? (baseUrl.includes('opencode.ai') ? randomUUID() : undefined),
     fetchImpl: settings.fetchImpl,
   });
 }
-

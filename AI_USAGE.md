@@ -54,6 +54,10 @@ catatan di memory.
 - LLM provider OpenAI-compatible (openai/openrouter/gemini) + factory dari env; fallback
   ke mock bila key/model kosong, prompt menaruh pesan pelanggan sebagai data, tanpa
   `max_tokens` untuk model reasoning. 8 test provider/factory memakai `fetch` palsu.
+- Verifikasi LLM nyata lewat OpenCode Go (`beam-contributor`): endpoint menolak request
+  tanpa `x-opencode-session`, jadi provider membuat UUID sesi otomatis untuk base URL
+  `opencode.ai` (atau memakai `LLM_SESSION_ID`). Pesan uji tersimpan `source=llm`,
+  ringkasan Indonesia, sync `high` terkirim, dan prompt injection tidak mengubah kontrak.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

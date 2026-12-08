@@ -92,7 +92,12 @@ LLM_API_KEY=...
 LLM_MODEL=gpt-4.1-mini
 LLM_BASE_URL=              # opsional; ada default per provider
 LLM_TIMEOUT_MS=20000
+LLM_SESSION_ID=            # opsional; untuk OpenCode Go dibuat otomatis
 ```
+
+Endpoint OpenCode Go menolak request tanpa header `x-opencode-session`, jadi provider
+membuat UUID sesi otomatis bila `LLM_BASE_URL` mengarah ke `opencode.ai`. Provider
+OpenAI-compatible lain mengabaikan header itu.
 
 Jika key atau model kosong, provider tidak dikenal, atau `LLM_BASE_URL` tidak valid,
 worker mencetak warning dan kembali ke mock — bukan gagal boot. Output provider tetap

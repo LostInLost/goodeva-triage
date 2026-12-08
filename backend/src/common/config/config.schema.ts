@@ -13,6 +13,7 @@ export const envSchema = z.object({
   LLM_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   LLM_MODEL: z.string().optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  LLM_SESSION_ID: z.preprocess(emptyToUndefined, z.uuid().optional()),
   JEV_ENABLED: z
     .enum(['true', 'false'])
     .default('false')

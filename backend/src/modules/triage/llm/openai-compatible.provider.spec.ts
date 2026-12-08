@@ -85,4 +85,24 @@ describe('OpenAiCompatibleProvider', () => {
       new OpenAiCompatibleProvider({ ...options, fetchImpl }).complete({ text: 'Halo' }),
     ).rejects.toThrow('empty completion');
   });
+
+  it('adds the OpenCode session header only when configured', async () => {
+    const headers: Array<Record<string, string>> = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      headers.push(init.headers as Record<string, string>);
+      return jsonResponse({ choices: [{ message: { content: '{}' } }] });
+    }) as unknown as typeof fetch;
+
+    await new OpenAiCompatibleProvider({ ...options, fetchImpl }).complete({ text: 'Halo' });
+    await new OpenAiCompatibleProvider({
+      ...options,
+      sessionId: '00000000-0000-4000-8000-000000000001',
+      fetchImpl,
+    }).complete({ text: 'Halo' });
+
+    expect(headers[0]?.['x-opencode-session']).toBeUndefined();
+    expect(headers[1]?.['x-opencode-session']).toBe(
+      '00000000-0000-4000-8000-000000000001',
+    );
+  });
 });

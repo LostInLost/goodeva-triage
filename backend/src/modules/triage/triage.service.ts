@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { classifyMessage } from './triage.fallback';
 import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
@@ -16,6 +16,8 @@ import {
 
 @Injectable()
 export class TriageService {
+  private readonly logger = new Logger(TriageService.name);
+
   constructor(
     private readonly repository: TriageRepository,
     @Inject(LLM_PROVIDER) private readonly provider: LlmProvider,
@@ -109,7 +111,10 @@ export class TriageService {
         rawResponse = completion.text;
         output = this.tryParse(rawResponse);
       }
-    } catch {
+    } catch (error) {
+      this.logger.warn(
+        `LLM provider failed for message ${messageRowId}: ${(error as Error).message}`,
+      );
       output = null;
     }
 

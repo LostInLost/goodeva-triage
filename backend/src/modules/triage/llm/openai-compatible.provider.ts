@@ -26,6 +26,7 @@ export interface OpenAiCompatibleOptions {
   model: string;
   providerName: string;
   timeoutMs: number;
+  sessionId?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -33,11 +34,13 @@ export interface OpenAiCompatibleOptions {
 export class OpenAiCompatibleProvider implements LlmProvider {
   readonly name: string;
   readonly baseUrl: string;
+  readonly sessionId?: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly options: OpenAiCompatibleOptions) {
     this.name = options.providerName;
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
+    this.sessionId = options.sessionId;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -63,6 +66,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       headers: {
         Authorization: `Bearer ${this.options.apiKey}`,
         'Content-Type': 'application/json',
+        ...(this.sessionId ? { 'x-opencode-session': this.sessionId } : {}),
       },
       // No max_tokens on purpose: reasoning models can spend the whole budget on
       // hidden reasoning and return an empty message.
@@ -93,4 +97,3 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     };
   }
 }
-

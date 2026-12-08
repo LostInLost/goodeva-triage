@@ -23,6 +23,7 @@ import { JevFilter } from './filter/jev.filter';
           model: config.get<string>('LLM_MODEL'),
           baseUrl: config.get<string>('LLM_BASE_URL'),
           timeoutMs: config.get<number>('LLM_TIMEOUT_MS'),
+          sessionId: config.get<string>('LLM_SESSION_ID'),
         }),
     },
     {

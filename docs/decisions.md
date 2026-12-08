@@ -151,3 +151,10 @@ menaruh pesan pelanggan sebagai data terdelimit di pesan user, bukan di system p
 env tanpa mengubah service. Token usage belum dipersist karena belum ada kolom di
 `triage_results`; migration terpisah diperlukan bila metrik biaya ingin ditampilkan.
 Test provider memakai `fetch` palsu, tidak ada panggilan jaringan nyata.
+
+**Pembaruan.** Endpoint OpenCode Go menolak request tanpa header `x-opencode-session`
+(`400 MissingSessionID`), termasuk jalur chat-completions. Provider kini mengirim header
+itu: memakai `LLM_SESSION_ID` bila diisi, atau membuat UUID otomatis saat base URL
+mengarah ke `opencode.ai`. Diverifikasi nyata 2026-12-08 dengan model `beam-contributor`:
+jawaban JSON valid, `source=llm`, latency sekitar 2-3 detik per pesan; pesan dengan
+prompt injection tetap diklasifikasi normal dan tidak mengubah kontrak output.
