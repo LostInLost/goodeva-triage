@@ -48,8 +48,9 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 4. Worker klaim baris `received` dengan `FOR UPDATE SKIP LOCKED`, ubah ke `processing`.
    Jika `JEV_ENABLED=true`, filter Jev dipanggil lebih dulu dan hasilnya dicatat di
    `filter_results`. Keputusan `skip` → status `filtered`, LLM tidak dipanggil. Filter
-   error/kosong → **fail-open**, pesan lanjut ke LLM. Setelah itu LLM (default mock)
-   dipanggil, output divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
+   error/kosong → **fail-open**, pesan lanjut ke LLM. Setelah itu LLM dipanggil — mock
+   secara default, atau provider OpenAI-compatible sesuai `LLM_PROVIDER` — output
+   divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
    status menjadi `triaged`. Kegagalan provider → fallback deterministik.
 5. Bila urgency `high`/`critical`, triase menulis dua baris `sync_attempts` (`notion`,
    `whatsapp`) dalam transaksi yang sama.
@@ -78,6 +79,7 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 |---|---|
 | Database mati | health `503`; API mengembalikan error bertipe, bukan stack trace |
 | LLM timeout/5xx | triase selesai lewat fallback deterministik; pesan tidak hilang |
+| LLM provider dikonfigurasi tanpa key/model | warning saat boot, worker memakai mock |
 | Filter Jev timeout/402/key kosong | fail-open: pesan langsung ke LLM, error dicatat di `filter_results` |
 | Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |

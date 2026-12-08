@@ -133,3 +133,21 @@ pesan langsung ke LLM. Pesan `filtered` tetap terlihat dan bisa di-requeue manua
 setiap keputusan `skip` harus bisa dipertanggungjawabkan lewat `kind`, `confidence`,
 `model`, dan `raw_response`; false negative tidak menghilangkan pesan, hanya menunda
 triase sampai operator menekan "Triase manual".
+## ADR-013 — LLM provider OpenAI-compatible dengan mock sebagai default
+
+**Konteks.** `LLM_PROVIDER` sudah ada di skema env, tetapi module selalu menyuntikkan
+`MockLlmProvider`. Mengubah env tidak berpengaruh apa pun, sehingga jalur "LLM" pada
+sistem belum nyata meskipun filter Jev sudah meneruskan pesan ke sana.
+
+**Keputusan.** Tambahkan `OpenAiCompatibleProvider` (POST `/chat/completions`, Bearer key,
+timeout + abort, tanpa `max_tokens` agar model reasoning tidak mengembalikan konten
+kosong) dan factory `createLlmProvider`. Provider dipilih dari `LLM_PROVIDER`
+(`mock`/`openai`/`openrouter`/`gemini`), dengan base URL default per provider dan
+`LLM_BASE_URL` sebagai override. Key/model yang kosong, provider tidak dikenal, atau base
+URL tidak tersedia -> warning lalu mock, sehingga worker tetap boot tanpa key. Prompt
+menaruh pesan pelanggan sebagai data terdelimit di pesan user, bukan di system prompt.
+
+**Konsekuensi.** Demo tetap offline secara default; provider nyata bisa diaktifkan lewat
+env tanpa mengubah service. Token usage belum dipersist karena belum ada kolom di
+`triage_results`; migration terpisah diperlukan bila metrik biaya ingin ditampilkan.
+Test provider memakai `fetch` palsu, tidak ada panggilan jaringan nyata.

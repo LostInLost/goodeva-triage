@@ -4,7 +4,7 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 5 — filter Jev opsional + simulator WhatsApp di dashboard.**
+> **Status: Fase 5 — filter Jev opsional, LLM provider configurable, simulator WhatsApp.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
 > idempotensi), filter pra-triase Jev (opt-in, fail-open), worker triase (LLM mock,
 > validasi output, fallback deterministik), worker sinkronisasi (mock, retry, dead
@@ -80,6 +80,23 @@ Lihat [`.env.example`](.env.example). Default aman: `LLM_PROVIDER=mock`,
 Compose mengimpor file `.env` lewat `env_file`, jadi nilai tidak ditulis di YAML dan tidak
 ikut ke dalam image. `.env` tidak pernah di-commit; repo hanya berisi `.env.example`
 dengan placeholder.
+
+### LLM provider (opsional)
+
+Default `LLM_PROVIDER=mock`: deterministik, tanpa key, dan tanpa panggilan jaringan.
+Untuk analisis nyata, pakai provider berkontrak OpenAI chat-completions:
+
+```dotenv
+LLM_PROVIDER=openai        # openai | openrouter | gemini
+LLM_API_KEY=...
+LLM_MODEL=gpt-4.1-mini
+LLM_BASE_URL=              # opsional; ada default per provider
+LLM_TIMEOUT_MS=20000
+```
+
+Jika key atau model kosong, provider tidak dikenal, atau `LLM_BASE_URL` tidak valid,
+worker mencetak warning dan kembali ke mock — bukan gagal boot. Output provider tetap
+divalidasi Zod, satu kali repair, lalu fallback deterministik bila tetap tidak valid.
 
 ### Filter Jev (opsional)
 

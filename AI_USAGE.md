@@ -51,6 +51,9 @@ catatan di memory.
   gelembung chat, dan POST ke webhook yang sama; sukses `202` mengosongkan pesan dan
   mengacak pengirim, lalu metrik/feed di-invalidate. Helper murni ditest Vitest (E.164,
   UUID, timestamp UTC).
+- LLM provider OpenAI-compatible (openai/openrouter/gemini) + factory dari env; fallback
+  ke mock bila key/model kosong, prompt menaruh pesan pelanggan sebagai data, tanpa
+  `max_tokens` untuk model reasoning. 8 test provider/factory memakai `fetch` palsu.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

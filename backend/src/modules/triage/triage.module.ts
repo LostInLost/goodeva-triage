@@ -4,7 +4,7 @@ import { TriageRepository } from './triage.repository';
 import { TriageService } from './triage.service';
 import { TriageWorker } from './triage.worker';
 import { LLM_PROVIDER } from './llm/llm-provider';
-import { MockLlmProvider } from './llm/mock-llm.provider';
+import { createLlmProvider } from './llm/llm-provider.factory';
 import { TRIAGE_FILTER } from './filter/filter-provider';
 import { JevFilter } from './filter/jev.filter';
 
@@ -13,7 +13,18 @@ import { JevFilter } from './filter/jev.filter';
     TriageRepository,
     TriageService,
     TriageWorker,
-    { provide: LLM_PROVIDER, useClass: MockLlmProvider },
+    {
+      provide: LLM_PROVIDER,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        createLlmProvider({
+          provider: config.get<string>('LLM_PROVIDER') ?? 'mock',
+          apiKey: config.get<string>('LLM_API_KEY'),
+          model: config.get<string>('LLM_MODEL'),
+          baseUrl: config.get<string>('LLM_BASE_URL'),
+          timeoutMs: config.get<number>('LLM_TIMEOUT_MS'),
+        }),
+    },
     {
       provide: TRIAGE_FILTER,
       inject: [ConfigService],

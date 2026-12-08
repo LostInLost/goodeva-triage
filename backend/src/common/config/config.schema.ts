@@ -12,6 +12,7 @@ export const envSchema = z.object({
   LLM_API_KEY: z.string().optional(),
   LLM_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   LLM_MODEL: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   JEV_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
