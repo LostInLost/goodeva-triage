@@ -41,6 +41,9 @@ catatan di memory.
 - Redesign visual dashboard: sistem token OKLCH (indigo + skala urgensi lalu lintas),
   ringkasan operasional dengan distribusi urgensi, kartu insiden berwarna semantik,
   status API ringkas, dan verifikasi kontras WCAG.
+- Restrukturisasi kartu insiden: dua zona (konten di kiri, rail aksi/sinkronisasi di
+  kanan; menumpuk dengan divider di mobile), status chip hanya untuk status non-final,
+  dan retry sync dipindah ke dekat status channel.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
