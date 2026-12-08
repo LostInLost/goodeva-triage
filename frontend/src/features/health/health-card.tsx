@@ -1,46 +1,48 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { RefreshCw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useHealth } from './use-health';
 
 export function HealthCard() {
   const { data, error, isError, isFetching, isPending, refetch } = useHealth();
+  const healthy = Boolean(data && data.status === 'ok' && data.db === 'up');
 
-  if (isPending) {
-    return <p className="text-sm text-muted-foreground">Checking API status...</p>;
-  }
+  const dotClass = isPending
+    ? 'bg-muted-foreground/40'
+    : healthy
+      ? 'bg-urg-low'
+      : 'bg-urg-critical';
 
-  if (isError) {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-destructive">
-          Cannot reach the API: {error instanceof Error ? error.message : 'unknown error'}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-
-  const healthy = data.status === 'ok';
+  const label = isPending
+    ? 'Memeriksa status...'
+    : isError
+      ? 'API tidak terjangkau'
+      : healthy
+        ? 'API & database sehat'
+        : 'API terdegradasi';
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>API</span>
-        <Badge variant={healthy ? 'secondary' : 'destructive'}>
-          {healthy ? 'operational' : 'degraded'}
-        </Badge>
-        <span>database</span>
-        <Badge variant={data.db === 'up' ? 'secondary' : 'destructive'}>{data.db}</Badge>
-        <span className="font-mono text-xs text-muted-foreground">v{data.version}</span>
-      </div>
-      <p className="text-xs text-muted-foreground">Last check: {new Date(data.time).toLocaleString()}</p>
-      <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-        {isFetching ? 'Refreshing...' : 'Refresh'}
-      </Button>
+    <div className="flex items-center gap-2.5 rounded-full border bg-card px-3 py-1.5 text-xs shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <span className={cn('size-2 rounded-full', dotClass)} aria-hidden />
+      <span className={cn('font-medium', !healthy && !isPending && 'text-urg-critical-ink')}>
+        {label}
+      </span>
+      {data && (
+        <span className="font-mono text-[11px] text-muted-foreground">v{data.version}</span>
+      )}
+      {isError && error instanceof Error && (
+        <span className="sr-only">{error.message}</span>
+      )}
+      <button
+        type="button"
+        onClick={() => void refetch()}
+        disabled={isFetching}
+        aria-label="Periksa ulang status API"
+        className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} aria-hidden />
+      </button>
     </div>
   );
 }

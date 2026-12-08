@@ -38,6 +38,9 @@ catatan di memory.
   skenario 9–12 serta 15.
 - Modul dashboard Fase 4: endpoint metrics/feed/override/retry, komponen Next.js
   (metrics cards, feed, filter, form override, tombol retry), dan test skenario 13–14.
+- Redesign visual dashboard: sistem token OKLCH (indigo + skala urgensi lalu lintas),
+  ringkasan operasional dengan distribusi urgensi, kartu insiden berwarna semantik,
+  status API ringkas, dan verifikasi kontras WCAG.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

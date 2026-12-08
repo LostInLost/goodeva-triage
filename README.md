@@ -111,8 +111,10 @@ maksimal 4000 karakter.
 | `PATCH /api/dashboard/incidents/:id/triage` | Override kategori (`source=manual`, tercatat di `audit_log`) |
 | `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
 
-UI tersedia di `http://localhost:3001`: metrics cards, filter feed, form override per
-insiden, dan tombol retry pada sync yang gagal.
+UI tersedia di `http://localhost:3001`: ringkasan operasional (termasuk distribusi
+urgensi), filter feed, form override per insiden, dan tombol retry pada sync yang gagal.
+Warna dipakai secara semantik: indigo untuk aksi, skala lalu lintas untuk urgensi, dan
+biru/teal/rose untuk kategori.
 
 ## Struktur
 

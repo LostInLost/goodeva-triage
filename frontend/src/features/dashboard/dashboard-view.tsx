@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type {
   MessageStatus,
@@ -8,8 +9,9 @@ import type {
   TriageCategory,
   TriageUrgency,
 } from '@/lib/api/types';
+import { Chip } from './chip';
 import { IncidentCard } from './incident-card';
-import { MetricsCards } from './metrics-cards';
+import { MetricsStrip } from './metrics-strip';
 import {
   useDashboardMetrics,
   useIncidents,
@@ -26,6 +28,9 @@ interface FilterState {
   urgency: TriageUrgency | '';
   status: MessageStatus | '';
 }
+
+const SELECT_CLASS =
+  'mt-1 block h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
 
 export function DashboardView() {
   const [filters, setFilters] = useState<FilterState>({
@@ -53,26 +58,32 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      <MetricsCards
+      <MetricsStrip
         metrics={metrics.data}
         isLoading={metrics.isLoading}
         isError={metrics.isError}
       />
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Incident feed</h2>
-            <p className="text-xs text-muted-foreground">
-              {incidents.data ? `${incidents.data.total} pesan` : 'Memuat...'}
-            </p>
+      <section aria-labelledby="feed-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h2 id="feed-heading" className="text-lg font-semibold">
+              Incident feed
+            </h2>
+            {incidents.data && (
+              <Chip className="bg-primary/10 text-primary">{incidents.data.total} pesan</Chip>
+            )}
           </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="text-xs font-medium text-muted-foreground" htmlFor="filter-category">
+
+          <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+            <label
+              className="min-w-[6.5rem] flex-1 text-xs font-medium text-muted-foreground sm:flex-none"
+              htmlFor="filter-category"
+            >
               Kategori
               <select
                 id="filter-category"
-                className="mt-1 block h-8 rounded-md border bg-background px-2 text-sm"
+                className={SELECT_CLASS}
                 value={filters.category}
                 onChange={(event) =>
                   updateFilter('category', event.target.value as FilterState['category'])
@@ -87,11 +98,14 @@ export function DashboardView() {
               </select>
             </label>
 
-            <label className="text-xs font-medium text-muted-foreground" htmlFor="filter-urgency">
+            <label
+              className="min-w-[6.5rem] flex-1 text-xs font-medium text-muted-foreground sm:flex-none"
+              htmlFor="filter-urgency"
+            >
               Urgensi
               <select
                 id="filter-urgency"
-                className="mt-1 block h-8 rounded-md border bg-background px-2 text-sm"
+                className={SELECT_CLASS}
                 value={filters.urgency}
                 onChange={(event) =>
                   updateFilter('urgency', event.target.value as FilterState['urgency'])
@@ -106,11 +120,14 @@ export function DashboardView() {
               </select>
             </label>
 
-            <label className="text-xs font-medium text-muted-foreground" htmlFor="filter-status">
+            <label
+              className="min-w-[6.5rem] flex-1 text-xs font-medium text-muted-foreground sm:flex-none"
+              htmlFor="filter-status"
+            >
               Status
               <select
                 id="filter-status"
-                className="mt-1 block h-8 rounded-md border bg-background px-2 text-sm"
+                className={SELECT_CLASS}
                 value={filters.status}
                 onChange={(event) =>
                   updateFilter('status', event.target.value as FilterState['status'])
@@ -128,11 +145,13 @@ export function DashboardView() {
             <Button
               variant="outline"
               size="sm"
+              className="flex-1 sm:flex-none"
               onClick={() => {
                 void incidents.refetch();
                 void metrics.refetch();
               }}
             >
+              <RefreshCw className="size-3.5" aria-hidden />
               Refresh
             </Button>
           </div>
@@ -141,14 +160,17 @@ export function DashboardView() {
         {incidents.isLoading && (
           <div className="space-y-3" aria-hidden>
             {[0, 1, 2].map((index) => (
-              <div key={index} className="h-32 animate-pulse rounded-xl border bg-muted/40" />
+              <div key={index} className="h-32 animate-pulse rounded-xl border bg-muted/50" />
             ))}
           </div>
         )}
 
         {incidents.isError && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-            <span>Gagal memuat incident feed.</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-urg-critical/30 bg-urg-critical-soft p-4 text-sm text-urg-critical-ink">
+            <span className="flex items-center gap-2">
+              <TriangleAlert className="size-4" aria-hidden />
+              Gagal memuat incident feed.
+            </span>
             <Button variant="outline" size="sm" onClick={() => void incidents.refetch()}>
               Coba lagi
             </Button>
@@ -156,16 +178,23 @@ export function DashboardView() {
         )}
 
         {incidents.isSuccess && incidents.data.items.length === 0 && (
-          <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-            Tidak ada insiden yang cocok dengan filter ini.
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-12 text-center">
+            <span className="rounded-full bg-primary/10 p-3 text-primary">
+              <Inbox className="size-5" aria-hidden />
+            </span>
+            <p className="text-sm font-medium">Tidak ada insiden yang cocok</p>
+            <p className="max-w-sm text-xs text-muted-foreground">
+              Ubah filter kategori, urgensi, atau status untuk melihat pesan lain.
+            </p>
+          </div>
         )}
 
         <div className="space-y-3">
-          {incidents.data?.items.map((incident) => (
+          {incidents.data?.items.map((incident, index) => (
             <IncidentCard
               key={incident.id}
               incident={incident}
+              index={index}
               overriding={override.isPending}
               retrying={retry.isPending}
               onOverride={handleOverride}
@@ -177,4 +206,3 @@ export function DashboardView() {
     </div>
   );
 }
-
