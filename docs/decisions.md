@@ -61,3 +61,16 @@ mock adalah default, bukan fallback.
 yang pindah ke Node 24.
 **Konsekuensi.** Perbedaan runtime didokumentasikan, bukan disembunyikan.
 
+## ADR-008 — Tidak ada kredensial di repository
+
+**Konteks.** Compose dan contoh environment sebelumnya membawa fallback
+`postgres:postgres`. Meskipun itu kredensial lokal, pola tersebut memicu peringatan secret
+scanning dan mudah ikut terbawa ke deployment.
+
+**Keputusan.** `docker-compose.yml` tidak lagi punya fallback kredensial. Setiap service
+mengimpor `.env` lewat `env_file`, sehingga `DATABASE_URL`, `TEST_DATABASE_URL`, dan
+`POSTGRES_PASSWORD` hanya hidup di file lokal. `.env.example` hanya berisi placeholder
+(`change-me-local`) dan `.env*` dikecualikan dari image.
+
+**Konsekuensi.** `docker compose up` gagal cepat dengan pesan jelas bila `.env` belum
+dibuat. Tidak ada nilai yang bisa dipakai langsung sebagai kredensial produksi.

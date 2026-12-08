@@ -1,25 +1,10 @@
 name: triage
 
-x-api-env: &api-env
-  NODE_ENV: production
-  PORT: 3000
-  DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-triage}
-  TEST_DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/triage_test
-  LOG_LEVEL: ${LOG_LEVEL:-info}
-  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
-  LLM_API_KEY: ${LLM_API_KEY:-}
-  LLM_BASE_URL: ${LLM_BASE_URL:-}
-  LLM_MODEL: ${LLM_MODEL:-}
-  NOTION_MODE: ${NOTION_MODE:-mock}
-  WHATSAPP_MODE: ${WHATSAPP_MODE:-mock}
-
 services:
   db:
     image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-triage}
+    env_file:
+      - .env
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
@@ -37,7 +22,10 @@ services:
     build:
       context: ./backend
       target: runtime
-    environment: *api-env
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
     ports:
       - "${API_PORT:-3000}:3000"
     depends_on:
@@ -62,7 +50,10 @@ services:
       context: ./backend
       target: runtime
     command: ["bun", "dist/main.worker.js"]
-    environment: *api-env
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
     depends_on:
       db:
         condition: service_healthy
@@ -74,8 +65,10 @@ services:
       target: runtime
       args:
         API_ORIGIN: http://api:3000
+    env_file:
+      - .env
     environment:
-      API_ORIGIN: http://api:3000
+      NODE_ENV: production
     ports:
       - "${WEB_PORT:-3001}:3000"
     depends_on:
@@ -87,7 +80,10 @@ services:
     build:
       context: ./backend
       target: test
-    environment: *api-env
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: test
     depends_on:
       db:
         condition: service_healthy
