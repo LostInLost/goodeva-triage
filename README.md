@@ -56,12 +56,12 @@ docker compose down -v
 docker compose logs -f api worker web
 
 # test backend (butuh db sehat)
-docker compose --profile test run --rm api-test bun test
+docker compose --profile test run --rm --build api-test bun test
 docker compose --profile test run --rm api-test bun run typecheck
 docker compose --profile test run --rm api-test bun run lint
 
 # test frontend
-docker compose --profile test run --rm web-test bunx vitest run
+docker compose --profile test run --rm --build web-test bunx vitest run
 docker compose --profile test run --rm web-test bun run typecheck
 
 # migrasi
@@ -99,4 +99,3 @@ tests/     cross-service checks (fase berikutnya)
 
 Fase 1: ingest webhook + validasi + idempotensi. Fase 2: pipeline triase + adapter mock +
 retry worker. Fase 3: dashboard metrik, feed, override, retry. Fase 4: dokumentasi review.
-

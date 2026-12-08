@@ -8,11 +8,19 @@ import { HealthModule } from './modules/health/health.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      validate: (raw: Record<string, unknown>) => envSchema.parse(raw),
+      validate: (raw: Record<string, unknown>) => {
+        const result = envSchema.safeParse(raw);
+        if (!result.success) {
+          const details = result.error.issues
+            .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+            .join('; ');
+          throw new Error(`Invalid environment: ${details}`);
+        }
+        return result.data;
+      },
     }),
     DatabaseModule,
     HealthModule,
   ],
 })
 export class AppModule {}
-

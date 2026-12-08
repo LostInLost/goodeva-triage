@@ -10,7 +10,18 @@ export interface DbHandle {
 }
 
 export function createDatabase(connectionString: string): DbHandle {
-  const pool = new Pool({ connectionString, max: 10 });
+  const pool = new Pool({
+    connectionString,
+    max: 10,
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 30_000,
+  });
+
+  // An idle client dropped by Postgres (restart, failover) must not take the process
+  // down; the next query fails and the health check reports degraded.
+  pool.on('error', (error: Error) => {
+    console.error(`database pool error: ${error.message}`);
+  });
+
   return { db: drizzle(pool, { schema }), pool };
 }
-

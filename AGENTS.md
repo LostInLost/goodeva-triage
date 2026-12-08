@@ -153,22 +153,23 @@ table in the same commit.
 | Follow logs | `docker compose logs -f api worker web` |
 | Stop | `docker compose down` |
 | Reset database and volumes | `docker compose down -v` |
-| Backend tests | `docker compose exec api bun test` |
-| One backend test | `docker compose exec api bun test src/modules/ingestion` |
+| Backend tests | `docker compose --profile test run --rm --build api-test bun test` |
+| One backend test | `docker compose --profile test run --rm api-test bun test test/health.e2e.spec.ts` |
 | Cross-service e2e | `bun test tests/` (host, against the running stack) |
-| Backend lint | `docker compose exec api bun run lint` |
-| Backend format | `docker compose exec api bun run format` |
-| Backend typecheck | `docker compose exec api bun run typecheck` |
-| Backend build | `docker compose exec api bun run build` |
-| Apply migrations | `docker compose exec api bun src/database/migrate.ts` |
-| New migration | `docker compose exec api bunx drizzle-kit generate --name <name>` |
-| Seed demo data | `docker compose exec api bun run db:seed` |
+| Backend lint | `docker compose --profile test run --rm api-test bun run lint` |
+| Backend format | `docker compose --profile test run --rm api-test bun run format` |
+| Backend typecheck | `docker compose --profile test run --rm api-test bun run typecheck` |
+| Backend build | `docker compose --profile test run --rm api-test bun run build` |
+| Apply migrations | `docker compose exec api bun dist/database/migrate.js` |
+| New migration | `docker compose --profile test run --rm api-test bunx drizzle-kit generate --name <name>` |
+| Seed demo data | `docker compose exec api bun dist/database/seed.js` |
 | Frontend install | `cd frontend && bun install --frozen-lockfile` |
 | Frontend dev server | `cd frontend && bun run dev` |
 | Initialize shadcn (once) | `cd frontend && bunx shadcn@latest init` |
 | Add shadcn component | `cd frontend && bunx shadcn@latest add <component>` |
-| Frontend tests | `cd frontend && bunx vitest run` |
-| Frontend typecheck + lint | `cd frontend && bun run typecheck && bun run lint` |
+| Frontend tests | `docker compose --profile test run --rm --build web-test bunx vitest run` |
+| Frontend typecheck | `docker compose --profile test run --rm web-test bun run typecheck` |
+| Frontend lint | `docker compose --profile test run --rm web-test bun run lint` |
 
 Notes:
 
