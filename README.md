@@ -4,7 +4,7 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 5 — filter Jev opsional.**
+> **Status: Fase 5 — filter Jev opsional + simulator WhatsApp di dashboard.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
 > idempotensi), filter pra-triase Jev (opt-in, fail-open), worker triase (LLM mock,
 > validasi output, fallback deterministik), worker sinkronisasi (mock, retry, dead
@@ -120,6 +120,14 @@ maksimal 4000 karakter.
 | `PATCH /api/dashboard/incidents/:id/triage` | Override kategori (`source=manual`, tercatat di `audit_log`) |
 | `POST /api/dashboard/incidents/:id/triage` | Requeue pesan `filtered`/`failed` agar ditriase ulang |
 | `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
+
+### Simulasi WhatsApp (UI)
+
+Panel **Simulasi pesan WhatsApp** di halaman utama mengirim payload ke webhook yang sama
+dengan integrasi asli — tidak ada jalur khusus, jadi filter dan triase berjalan identik.
+Nama dan nomor bisa diacak lewat tombol shuffle untuk mensimulasikan pengirim baru;
+tombol contoh mengisi pesan (bug, tagihan, fitur, spam, sapaan). Setelah `202`, pesan
+dikosongkan dan pengirim diacak lagi, sementara feed dan metrik ikut diperbarui.
 
 UI tersedia di `http://localhost:3001`: ringkasan operasional (termasuk distribusi
 urgensi), filter feed, form override per insiden, dan tombol retry pada sync yang gagal.

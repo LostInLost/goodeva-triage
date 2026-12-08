@@ -47,6 +47,10 @@ catatan di memory.
 - Filter pra-triase Jev (opsional): `JevFilter` + token `TRIAGE_FILTER`, tabel
   `filter_results`, status `filtered`, fail-open saat filter mati/error, serta requeue
   manual dari dashboard (endpoint + tombol "Triase manual").
+- Simulator WhatsApp di dashboard: form nama/nomor (bisa diacak), pesan + preset, pratinjau
+  gelembung chat, dan POST ke webhook yang sama; sukses `202` mengosongkan pesan dan
+  mengacak pengirim, lalu metrik/feed di-invalidate. Helper murni ditest Vitest (E.164,
+  UUID, timestamp UTC).
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

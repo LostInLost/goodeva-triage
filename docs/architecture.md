@@ -20,7 +20,7 @@ Dashboard (web) ──/api/*───────┘                     └─�
 | `api` | Validasi request, persist, enqueue (tulis baris `pending`), baca untuk dashboard | Memanggil LLM/Notion/WhatsApp |
 | `worker` | Klaim pekerjaan dari Postgres, panggil adapter, catat hasil & retry | Melayani HTTP |
 | `db` | Sumber kebenaran: pesan, hasil triase, status sync, audit, idempotency | — |
-| `web` | Menampilkan metrik/feed, memicu override & retry lewat API | Menyimpan state server |
+| `web` | Menampilkan metrik/feed, simulator webhook, memicu override & retry lewat API | Menyimpan state server |
 
 ## Model data
 

@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react';
 import { DashboardView } from '@/features/dashboard/dashboard-view';
 import { HealthCard } from '@/features/health/health-card';
+import { SimulatorForm } from '@/features/simulator/simulator-form';
 
 export default function HomePage() {
   return (
@@ -23,6 +24,9 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8">
+        <div className="mb-6">
+          <SimulatorForm />
+        </div>
         <DashboardView />
       </main>
     </div>
