@@ -30,7 +30,12 @@ export const triageUrgencyEnum = pgEnum('triage_urgency', [
   'critical',
 ]);
 
-export const messageStatusEnum = pgEnum('message_status', ['received', 'triaged', 'failed']);
+export const messageStatusEnum = pgEnum('message_status', [
+  'received',
+  'processing',
+  'triaged',
+  'failed',
+]);
 
 export const triageSourceEnum = pgEnum('triage_source', ['llm', 'fallback', 'manual']);
 
@@ -136,4 +141,3 @@ export const auditLog = pgTable(
   },
   (table) => [index('audit_log_entity_idx').on(table.entityType, table.entityId)],
 );
-

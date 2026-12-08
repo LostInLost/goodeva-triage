@@ -4,6 +4,7 @@ import { envSchema } from './common/config/config.schema';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './modules/health/health.module';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
+import { TriageModule } from './modules/triage/triage.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { IngestionModule } from './modules/ingestion/ingestion.module';
     DatabaseModule,
     HealthModule,
     IngestionModule,
+    TriageModule,
   ],
 })
 export class AppModule {}

@@ -30,6 +30,9 @@ catatan di memory.
   registry `@shadcn` lewat MCP/CLI lalu dirapikan manual.
 - Modul ingestion Fase 1: schema Zod, service idempotensi, controller, repository, dan
   test (unit + e2e) — ditinjau manual terhadap kontrak brief.
+- Modul triase Fase 2: interface `LlmProvider`, mock provider, parser JSON + code fence,
+  fallback deterministik, repository claim `SKIP LOCKED`, worker polling, dan test
+  skenario 4–8.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

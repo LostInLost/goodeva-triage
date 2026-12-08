@@ -74,3 +74,17 @@ mengimpor `.env` lewat `env_file`, sehingga `DATABASE_URL`, `TEST_DATABASE_URL`,
 
 **Konsekuensi.** `docker compose up` gagal cepat dengan pesan jelas bila `.env` belum
 dibuat. Tidak ada nilai yang bisa dipakai langsung sebagai kredensial produksi.
+
+## ADR-009 — LLM mock sebagai default, parser + fallback deterministik
+
+**Konteks.** Stack harus jalan tanpa API key, tetapi pipeline tetap harus menunjukkan
+penanganan output LLM yang tidak dipercaya.
+
+**Keputusan.** `LlmProvider` adalah interface dengan implementasi `MockLlmProvider`
+sebagai default (token `LLM_PROVIDER`). Service memvalidasi respons dengan Zod, mencoba
+satu repair, lalu jatuh ke `classifyMessage()` deterministik. Semua hasil menyimpan
+`source`, `model`, `latency_ms`, dan `raw_response`.
+
+**Konsekuensi.** Tidak ada panggilan jaringan pada test maupun `docker compose up`.
+Provider HTTP nyata tinggal mengimplementasikan interface yang sama tanpa mengubah
+service, dan test dapat menyuntik provider palsu lewat token yang sama.

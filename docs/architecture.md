@@ -37,12 +37,16 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 
 ## Alur
 
-### Sekarang (Fase 1)
+### Sekarang (Fase 2)
 
 1. `GET /api/health` → cek `select 1` ke database.
 2. Database tidak tersedia → `503` dengan `db: down`.
 3. `POST /api/webhooks/incoming-message` → validasi Zod → simpan sebagai `received`.
    Pesan baru `202`; `message_id` duplikat `200` tanpa baris kedua; payload invalid `422`.
+4. Worker klaim baris `received` dengan `FOR UPDATE SKIP LOCKED`, ubah ke `processing`,
+   panggil LLM (default mock), validasi output dengan Zod, satu kali repair, lalu simpan
+   `triage_results` dan ubah status ke `triaged`. Kegagalan provider → fallback
+   deterministik dengan `source = fallback`.
 
 ### Target (fase berikutnya)
 
