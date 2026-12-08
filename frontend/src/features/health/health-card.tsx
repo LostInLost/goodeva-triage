@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { useHealth } from './use-health';
 
 export function HealthCard() {
@@ -27,13 +28,15 @@ export function HealthCard() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        API: <span className="font-semibold">{healthy ? 'operational' : 'degraded'}</span>
-        {' · '}
-        database: <span className="font-semibold">{data.db}</span>
-        {' · '}
-        version: <span className="font-mono">{data.version}</span>
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>API</span>
+        <Badge variant={healthy ? 'secondary' : 'destructive'}>
+          {healthy ? 'operational' : 'degraded'}
+        </Badge>
+        <span>database</span>
+        <Badge variant={data.db === 'up' ? 'secondary' : 'destructive'}>{data.db}</Badge>
+        <span className="font-mono text-xs text-muted-foreground">v{data.version}</span>
+      </div>
       <p className="text-xs text-muted-foreground">Last check: {new Date(data.time).toLocaleString()}</p>
       <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
         {isFetching ? 'Refreshing...' : 'Refresh'}
@@ -41,4 +44,3 @@ export function HealthCard() {
     </div>
   );
 }
-
