@@ -26,12 +26,22 @@ catatan di memory.
 
 - Scaffold backend/frontend Fase 0: konfigurasi, health module, skema Drizzle, Dockerfile,
   compose, dan dokumen.
+- Komponen UI awal: `button.tsx` ditulis mengikuti pola shadcn; `badge.tsx` diambil dari
+  registry `@shadcn` lewat MCP/CLI lalu dirapikan manual.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
+| Gejala | Akar masalah | Perbaikan | Verifikasi |
+|---|---|---|---|
+| API & worker gagal start, log hanya `[ZodError]` | `LLM_BASE_URL=""` dari compose ditolak `z.url()` | preprocess string kosong → `undefined`; error env dibuat terbaca | `docker compose up` → healthy |
+| API mati saat database di-restart | `pg.Pool` melempar event `error` tanpa handler | `pool.on('error')` + `connectionTimeoutMillis` | stop db → `503`, start db → `200` |
+| Worker restart terus (`exit 0`) | context Nest tanpa handle apa pun | ping DB saat start + heartbeat interval | `docker compose ps` → `Up` stabil |
+| Test e2e tidak pernah jalan | `.dockerignore` mengecualikan `test/`; nama `*-spec.ts` tidak cocok pola Bun | hapus exclusion, rename `*.spec.ts` | 3 test lulus |
+| `badge.tsx` gagal typecheck | CLI menulis `import { cn } from "cn"` | ganti ke `@/lib/utils` | typecheck + lint + build lulus |
+
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
-  `nestjs-zod`; hasilnya dikunci di `package.json`.
+  `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.
 - Diverifikasi manual: konfigurasi decorator Bun (`emitDecoratorMetadata` harus langsung
   di `tsconfig.json`) dan larangan `bun build` untuk Nest.
 
@@ -39,4 +49,3 @@ catatan di memory.
 
 - Keputusan akhir stack, ruang lingkup, dan prioritas fase.
 - Analisis dan kesimpulan review Laravel (ditulis di `REVIEW_NOTES.md` pada fase 4).
-
