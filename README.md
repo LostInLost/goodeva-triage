@@ -1,0 +1,102 @@
+# Smart Customer Feedback & Incident Triage
+
+Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan triase
+AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
+Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
+
+> **Status: Fase 0 — fondasi arsitektur.**
+> Yang sudah ada: API `GET /api/health`, skema database + migrasi, worker kosong,
+> dashboard status, dan Docker Compose. Logika ingest, triase, dan sinkronisasi menyusul
+> di fase berikutnya.
+
+## Arsitektur singkat
+
+```
+Browser ──► web (Next.js :3001) ──/api/*──► api (NestJS :3000) ──► db (PostgreSQL :5432)
+                                              ▲
+                                         worker (proses yang sama, tanpa HTTP)
+```
+
+- `api` — menerima webhook dan melayani dashboard. Tidak memanggil layanan eksternal.
+- `worker` — menjalankan triase dan sinkronisasi (belum ada job di fase ini).
+- `db` — PostgreSQL 16, sumber kebenaran termasuk antrean kerja (outbox).
+- `web` — dashboard Next.js; mem-proxy `/api/*` ke `api` lewat rewrite.
+
+Detail: [`docs/architecture.md`](docs/architecture.md). Keputusan teknis:
+[`docs/decisions.md`](docs/decisions.md).
+
+## Prasyarat
+
+- Docker Desktop **berjalan** (`docker info` harus berhasil).
+- Port `3000`, `3001`, `5432` bebas (bisa diubah lewat `.env`).
+- Bun 1.4 hanya diperlukan bila ingin menjalankan perintah di host; semua perintah
+  default berjalan di container.
+
+## Menjalankan
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+docker compose ps
+```
+
+- API: <http://localhost:3000/api/health>
+- Dashboard: <http://localhost:3001>
+
+Reset database (termasuk volume):
+
+```bash
+docker compose down -v
+```
+
+## Perintah
+
+```bash
+# logs
+docker compose logs -f api worker web
+
+# test backend (butuh db sehat)
+docker compose --profile test run --rm api-test bun test
+docker compose --profile test run --rm api-test bun run typecheck
+docker compose --profile test run --rm api-test bun run lint
+
+# test frontend
+docker compose --profile test run --rm web-test bunx vitest run
+docker compose --profile test run --rm web-test bun run typecheck
+
+# migrasi
+docker compose exec api bun src/database/migrate.ts
+docker compose exec api bunx drizzle-kit generate --name <name>
+```
+
+## Environment
+
+Semua variabel dibaca sekali oleh skema Zod di `backend/src/common/config/config.schema.ts`.
+Lihat [`.env.example`](.env.example). Default aman: `LLM_PROVIDER=mock`,
+`NOTION_MODE=mock`, `WHATSAPP_MODE=mock` — tidak perlu API key untuk menjalankan stack.
+
+## Struktur
+
+```
+backend/   NestJS 11 + Drizzle ORM + PostgreSQL, runtime Bun
+frontend/  Next.js 15 App Router + TanStack Query + Tailwind + shadcn/ui
+docker/    init script Postgres (database test)
+docs/      arsitektur dan keputusan
+tests/     cross-service checks (fase berikutnya)
+```
+
+## Troubleshooting
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| `docker info` gagal, `pipe not found` | Docker Desktop belum berjalan |
+| `bun install` gagal `EPERM` di Windows | AV/EDR; jalankan install/build di container, bukan host |
+| API `503` | Database belum siap atau kredensial salah; cek `docker compose logs db api` |
+| Schema lama setelah ubah migrasi | `docker compose down -v` lalu `up --build` |
+| Port bentrok | ubah `API_PORT`, `WEB_PORT`, `DB_PORT` di `.env` |
+
+## Selanjutnya
+
+Fase 1: ingest webhook + validasi + idempotensi. Fase 2: pipeline triase + adapter mock +
+retry worker. Fase 3: dashboard metrik, feed, override, retry. Fase 4: dokumentasi review.
+

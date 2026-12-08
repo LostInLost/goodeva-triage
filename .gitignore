@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.cache/
+.harness/
+pgdata/
+*.log
+.DS_Store
+Thumbs.db
+

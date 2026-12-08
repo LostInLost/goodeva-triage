@@ -1,0 +1,63 @@
+# Keputusan Teknis
+
+Format ringkas: konteks → keputusan → konsekuensi.
+
+## ADR-001 — NestJS 11 + Next.js 15
+
+**Konteks.** Butuh REST API dengan modul yang jelas dan dashboard internal.
+**Keputusan.** NestJS 11 untuk backend, Next.js 15 App Router untuk frontend, satu bahasa
+(TypeScript) di kedua sisi.
+**Konsekuensi.** DI memudahkan mengganti adapter LLM/Notion/WhatsApp dengan mock. Nest 12
+dan Next 16 sudah rilis, tetapi `nestjs-zod@5.6` belum menyatakan dukungan Nest 12;
+stack dikunci di versi yang terverifikasi.
+
+## ADR-002 — Bun sebagai runtime, build dengan `tsc`
+
+**Konteks.** Bun 1.4 mendukung `emitDecoratorMetadata` saat runtime, tetapi bundler-nya
+belum meng-emit metadata tersebut (oven-sh/bun#6088), dan flag itu harus ditulis langsung
+di `tsconfig.json` (oven-sh/bun#6326).
+**Keputusan.** Development menjalankan TypeScript langsung dengan Bun; produksi build
+dengan `tsc` lalu menjalankan `dist` dengan Bun. Test memakai `bun test`.
+**Konsekuensi.** Ada dua langkah (typecheck + build), dan `bun build` dilarang untuk app
+Nest. Ini disengaja: DI Nest bergantung pada metadata decorator.
+
+## ADR-003 — Drizzle ORM stable
+
+**Konteks.** Prisma menambah langkah codegen; Drizzle memberi schema TypeScript dan SQL
+migrasi yang bisa dibaca.
+**Keputusan.** `drizzle-orm` 0.45.x + `drizzle-kit` 0.31.x. Migrasi digenerate,
+di-commit, dan diterapkan lewat migrator saat entrypoint.
+**Konsekuensi.** `drizzle-kit push` dilarang untuk alur reviewer. Drizzle Kit MCP tidak
+dipakai karena baru tersedia di jalur v1 RC.
+
+## ADR-004 — Postgres sebagai antrean (outbox)
+
+**Konteks.** Sinkronisasi eksternal butuh retry yang tahan crash tanpa menambah broker.
+**Keputusan.** `sync_attempts` adalah antrean; worker mengklaim dengan
+`FOR UPDATE SKIP LOCKED`, menyimpan `attempts`, `last_error`, `next_retry_at`, dan
+`leased_at`.
+**Konsekuensi.** Tidak ada dual-write ke Redis. Baris `sending` yang basi diklaim ulang
+setelah lease kedaluwarsa.
+
+## ADR-005 — Idempotensi di batas masuk
+
+**Konteks.** Pengirim webhook dan aplikasi Laravel akan melakukan retry saat timeout.
+**Keputusan.** `incoming_messages.message_id` unik; endpoint insiden memakai header
+`Idempotency-Key` dengan `incident_events.idempotency_key` unik.
+**Konsekuensi.** Replay mengembalikan hasil pertama, bukan efek samping kedua. Field
+versi tidak dikarang karena payload Laravel tidak membawanya.
+
+## ADR-006 — Mock-first, tanpa API key
+
+**Konteks.** Reviewer harus bisa menjalankan stack tanpa akun eksternal.
+**Keputusan.** Adapter LLM/Notion/WhatsApp punya implementasi mock dengan fault injection;
+mock adalah default, bukan fallback.
+**Konsekuensi.** Semua perilaku retry/dead letter bisa didemokan offline.
+
+## ADR-007 — Next.js di Bun, fallback Node
+
+**Konteks.** Next.js belum menyatakan Bun sebagai runtime resmi untuk server produksi.
+**Keputusan.** Coba Bun untuk build dan `server.js`; bila gagal, hanya container `web`
+yang pindah ke Node 24.
+**Konsekuensi.** Perbedaan runtime didokumentasikan, bukan disembunyikan.
+
