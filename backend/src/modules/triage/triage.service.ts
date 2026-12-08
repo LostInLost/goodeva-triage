@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { classifyMessage } from './triage.fallback';
 import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
@@ -9,12 +9,19 @@ import {
   type LlmProvider,
 } from './llm/llm-provider';
 import type { SyncChannel } from '../integrations/sync-adapter';
+import {
+  TRIAGE_FILTER,
+  type TriageFilter,
+} from './filter/filter-provider';
 
 @Injectable()
 export class TriageService {
   constructor(
     private readonly repository: TriageRepository,
     @Inject(LLM_PROVIDER) private readonly provider: LlmProvider,
+    @Optional()
+    @Inject(TRIAGE_FILTER)
+    private readonly filter: TriageFilter | null,
   ) {}
 
   /** Claims and triages one pending message. Returns false when the queue is empty. */
@@ -26,6 +33,11 @@ export class TriageService {
     }
 
     try {
+      const skipped = await this.applyFilter(message.id, message.messageText);
+      if (skipped) {
+        return true;
+      }
+
       await this.triage(message.id, message.messageText);
     } catch (error) {
       await this.repository.markFailed(message.id);
@@ -33,6 +45,49 @@ export class TriageService {
     }
 
     return true;
+  }
+
+  async requeue(messageRowId: string): Promise<boolean> {
+    return this.repository.requeueForTriage(messageRowId);
+  }
+
+  private async applyFilter(messageRowId: string, text: string): Promise<boolean> {
+    if (!this.filter) {
+      return false;
+    }
+
+    const startedAt = Date.now();
+
+    try {
+      const decision = await this.filter.review(text);
+
+      await this.repository.saveFilterResult({
+        messageRowId,
+        decision: decision.needsTriage ? 'triage' : 'skip',
+        kind: decision.kind,
+        confidence: decision.confidence,
+        model: decision.model,
+        rawResponse: decision.rawResponse,
+        latencyMs: decision.latencyMs,
+        error: null,
+      });
+
+      return !decision.needsTriage;
+    } catch (error) {
+      // Fail open: a broken filter must never hide a customer message from triage.
+      await this.repository.saveFilterResult({
+        messageRowId,
+        decision: 'triage',
+        kind: 'other',
+        confidence: null,
+        model: null,
+        rawResponse: null,
+        latencyMs: Date.now() - startedAt,
+        error: (error as Error).message,
+      });
+
+      return false;
+    }
   }
 
   private async triage(messageRowId: string, text: string): Promise<void> {

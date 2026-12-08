@@ -94,7 +94,7 @@ backend/
     database/             Drizzle schema, client, migrate entrypoint, repositories, seed
     modules/
       ingestion/          POST /api/webhooks/incoming-message
-      triage/             orchestrator, prompt builder, LlmProvider interface
+      triage/             orchestrator, prompt builder, LlmProvider interface, opt-in filter
       integrations/       notion + whatsapp adapters (interface, mock, real)
       sync/               state machine, retry scheduler, dead letter
       dashboard/          metrics, incident feed, override, retry endpoints
@@ -260,10 +260,16 @@ dashboard -> api (metrics, feed, override, retry) -> same database
     stuck in `sending` past `leased_at` plus twice the request timeout is returned to
     `pending` on startup and by a periodic sweep. Without the lease, a worker crash
     silently loses a notification the customer was promised.
+13. **The pre-filter is opt-in and fail-open.** Jev may only answer "needs triage" and
+    message kind; it never decides category, urgency, routing, or side effects. When
+    `JEV_ENABLED=false`, the key is empty, or the filter errors, every message goes
+    straight to the LLM. A skipped message stays visible and requeueable from the
+    dashboard.
 
-Data model baseline: `incoming_messages`, `triage_results`, `sync_attempts` (unique per
-`message_id` + `channel`, with `leased_at`), `incident_events` (unique `idempotency_key`),
-`audit_log`. Add tables only after updating `docs/architecture.md` and `docs/decisions.md`.
+Data model baseline: `incoming_messages`, `filter_results`, `triage_results`,
+`sync_attempts` (unique per `message_id` + `channel`, with `leased_at`), `incident_events`
+(unique `idempotency_key`), `audit_log`. Add tables only after updating
+`docs/architecture.md` and `docs/decisions.md`.
 
 ---
 
@@ -337,9 +343,13 @@ Required coverage (minimum; more is welcome):
 | 13 | Manual override changes the category and is recorded in `audit_log` |
 | 14 | Manual retry moves a `failed` sync back to `pending` exactly once |
 | 15 | A row stuck in `sending` past its lease is reclaimed to `pending` and retried |
+| 16 | Jev filter (opt-in) skips a non-actionable message: status `filtered`, LLM not called |
+| 17 | Jev filter errors or is disabled: the message is still triaged by the LLM (fail open) |
+| 18 | A `filtered` message can be requeued for manual triage and the action is audited |
 
 Coverage map: rows 1–2 are payload validation (success and failure), rows 4–8 are
-AI-output parsing and fallback, rows 9–10 are external-API failure handling.
+AI-output parsing and fallback, rows 9–10 are external-API failure handling, rows 16–18
+are the optional Jev gate and manual requeue.
 
 Rules:
 

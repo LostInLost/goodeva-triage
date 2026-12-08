@@ -4,7 +4,13 @@ import {
   triageUrgencySchema,
 } from '../triage/triage.schema';
 
-export const messageStatusSchema = z.enum(['received', 'processing', 'triaged', 'failed']);
+export const messageStatusSchema = z.enum([
+  'received',
+  'processing',
+  'triaged',
+  'filtered',
+  'failed',
+]);
 
 export const incidentQuerySchema = z.object({
   category: triageCategorySchema.optional(),
@@ -23,4 +29,3 @@ export const overrideTriageSchema = z.object({
 export const syncChannelSchema = z.enum(['notion', 'whatsapp']);
 
 export const messageIdParamSchema = z.uuid();
-

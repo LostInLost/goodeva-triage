@@ -115,3 +115,21 @@ status lain ditolak `409`, sehingga klik kedua tidak menghasilkan retry kedua.
 
 **Konsekuensi.** Semua perubahan manual dapat ditelusuri dari `audit_log`, dan retry
 aman dilakukan berulang kali oleh operator.
+
+## ADR-012 — Filter Jev opsional dan fail-open
+
+**Konteks.** Tidak semua pesan pelanggan perlu dianalisis LLM (spam, salam, pujian).
+Model keputusan seperti Jev bisa menyaring lebih murah, tetapi menambah dependency dan
+risiko pesan penting malah terbuang.
+
+**Keputusan.** Filter bersifat **opt-in** (`JEV_ENABLED=false` default). Saat aktif,
+Jev hanya menjawab "perlu triase atau tidak" dan jenis pesan; keputusan kategori,
+urgensi, routing, dan efek samping tetap milik LLM + kode. Hasil filter disimpan di
+`filter_results`. Filter error, timeout, key kosong, atau flag mati -> **fail-open**:
+pesan langsung ke LLM. Pesan `filtered` tetap terlihat dan bisa di-requeue manual
+(`POST /api/dashboard/incidents/:id/triage`) dengan catatan `audit_log`.
+
+**Konsekuensi.** Demo tanpa key tetap berjalan (langsung ke LLM). Saat filter aktif,
+setiap keputusan `skip` harus bisa dipertanggungjawabkan lewat `kind`, `confidence`,
+`model`, dan `raw_response`; false negative tidak menghilangkan pesan, hanya menunda
+triase sampai operator menekan "Triase manual".

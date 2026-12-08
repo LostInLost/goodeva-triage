@@ -8,7 +8,7 @@ export interface HealthResponse {
 export type TriageCategory = 'bug' | 'billing' | 'feature_request' | 'general_inquiry';
 export type TriageSentiment = 'positive' | 'neutral' | 'negative';
 export type TriageUrgency = 'low' | 'medium' | 'high' | 'critical';
-export type MessageStatus = 'received' | 'processing' | 'triaged' | 'failed';
+export type MessageStatus = 'received' | 'processing' | 'triaged' | 'filtered' | 'failed';
 export type SyncChannel = 'notion' | 'whatsapp';
 export type SyncStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'dead';
 
@@ -30,6 +30,14 @@ export interface IncidentSync {
   external_id: string | null;
 }
 
+export interface IncidentFilter {
+  decision: 'triage' | 'skip';
+  kind: string | null;
+  confidence: number | null;
+  model: string | null;
+  error: string | null;
+}
+
 export interface Incident {
   id: string;
   message_id: string;
@@ -44,6 +52,7 @@ export interface Incident {
     summary: string;
     source: 'llm' | 'fallback' | 'manual';
   } | null;
+  filter: IncidentFilter | null;
   syncs: IncidentSync[];
 }
 

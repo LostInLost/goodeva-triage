@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 import {
   auditLog,
+  filterResults,
   incomingMessages,
   syncAttempts,
   triageResults,
@@ -35,7 +36,7 @@ export async function migrateTestDatabase(): Promise<void> {
 export async function truncateAll(): Promise<void> {
   await withDatabase(async (db) => {
     await db.execute(
-      sql`truncate table incoming_messages, triage_results, sync_attempts, incident_events, audit_log restart identity cascade`,
+      sql`truncate table incoming_messages, triage_results, sync_attempts, filter_results, incident_events, audit_log restart identity cascade`,
     );
   });
 }
@@ -146,4 +147,47 @@ export async function listAuditEntries(entityId: string) {
   return withDatabase(async (db) =>
     db.select().from(auditLog).where(eq(auditLog.entityId, entityId)),
   );
+}
+
+export async function getFilterResult(messageRowId: string) {
+  return withDatabase(async (db) => {
+    const [row] = await db
+      .select()
+      .from(filterResults)
+      .where(eq(filterResults.messageId, messageRowId))
+      .limit(1);
+    return row;
+  });
+}
+
+export async function insertFilteredMessage(values: {
+  kind?: 'complaint' | 'question' | 'praise' | 'spam' | 'internal' | 'other';
+  confidence?: number;
+  messageText?: string;
+}): Promise<{ id: string }> {
+  return withDatabase(async (db) => {
+    const [message] = await db
+      .insert(incomingMessages)
+      .values({
+        messageId: crypto.randomUUID(),
+        senderPhone: '+6281234567890',
+        customerName: 'Filtered Customer',
+        messageText: values.messageText ?? 'Promo menarik, klik link ini sekarang',
+        receivedAt: new Date('2026-11-30T10:00:00Z'),
+        rawPayload: {},
+        status: 'filtered',
+      })
+      .returning({ id: incomingMessages.id });
+
+    await db.insert(filterResults).values({
+      messageId: message.id,
+      decision: 'skip',
+      kind: values.kind ?? 'spam',
+      confidence: values.confidence ?? 0.95,
+      model: 'jev-1.14',
+      latencyMs: 120,
+    });
+
+    return message;
+  });
 }

@@ -4,7 +4,9 @@ import { Test } from '@nestjs/testing';
 import { ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
 import {
+  getMessage,
   getTriageResult,
+  insertFilteredMessage,
   insertIncomingMessage,
   insertSyncAttempt,
   insertTriagedMessage,
@@ -134,6 +136,38 @@ describe('dashboard API', () => {
 
     await request(app.getHttpServer())
       .post(`/api/dashboard/incidents/${id}/syncs/whatsapp/retry`)
+      .expect(409);
+  });
+
+  it('shows filtered messages and requeues them for triage', async () => {
+    const { id } = await insertFilteredMessage({ kind: 'spam', confidence: 0.97 });
+
+    const filtered = await request(app.getHttpServer())
+      .get('/api/dashboard/incidents?status=filtered')
+      .expect(200);
+
+    expect(filtered.body.items).toHaveLength(1);
+    expect(filtered.body.items[0].filter).toMatchObject({
+      decision: 'skip',
+      kind: 'spam',
+    });
+
+    await request(app.getHttpServer())
+      .post(`/api/dashboard/incidents/${id}/triage`)
+      .expect(200);
+
+    expect((await getMessage(id))?.status).toBe('received');
+
+    await request(app.getHttpServer())
+      .post(`/api/dashboard/incidents/${id}/triage`)
+      .expect(409);
+  });
+
+  it('rejects requeueing a message that was already triaged', async () => {
+    const { id } = await insertTriagedMessage({});
+
+    await request(app.getHttpServer())
+      .post(`/api/dashboard/incidents/${id}/triage`)
       .expect(409);
   });
 });

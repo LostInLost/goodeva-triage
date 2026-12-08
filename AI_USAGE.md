@@ -44,6 +44,9 @@ catatan di memory.
 - Restrukturisasi kartu insiden: dua zona (konten di kiri, rail aksi/sinkronisasi di
   kanan; menumpuk dengan divider di mobile), status chip hanya untuk status non-final,
   dan retry sync dipindah ke dekat status channel.
+- Filter pra-triase Jev (opsional): `JevFilter` + token `TRIAGE_FILTER`, tabel
+  `filter_results`, status `filtered`, fail-open saat filter mati/error, serta requeue
+  manual dari dashboard (endpoint + tombol "Triase manual").
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual

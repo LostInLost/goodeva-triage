@@ -5,6 +5,7 @@ import {
   fetchIncidents,
   fetchMetrics,
   overrideTriage,
+  requeueTriage,
   retrySync,
   type IncidentFilters,
 } from '@/lib/api/dashboard';
@@ -50,3 +51,13 @@ export function useRetrySync() {
   });
 }
 
+export function useRequeueTriage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { id: string }) => requeueTriage(input.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}

@@ -4,6 +4,7 @@ import type { DbHandle } from '../../database/client';
 import { DB } from '../../database/database.module';
 import {
   auditLog,
+  filterResults,
   incomingMessages,
   syncAttempts,
   triageResults,
@@ -17,12 +18,17 @@ export interface FeedRow {
   customerName: string;
   messageText: string;
   receivedAt: Date;
-  status: 'received' | 'processing' | 'triaged' | 'failed';
+  status: 'received' | 'processing' | 'triaged' | 'filtered' | 'failed';
   category: string | null;
   sentiment: string | null;
   urgency: string | null;
   summary: string | null;
   source: string | null;
+  filterDecision: string | null;
+  filterKind: string | null;
+  filterConfidence: number | null;
+  filterModel: string | null;
+  filterError: string | null;
 }
 
 export interface SyncRow {
@@ -87,9 +93,15 @@ export class DashboardRepository {
         urgency: triageResults.urgency,
         summary: triageResults.summary,
         source: triageResults.source,
+        filterDecision: filterResults.decision,
+        filterKind: filterResults.kind,
+        filterConfidence: filterResults.confidence,
+        filterModel: filterResults.model,
+        filterError: filterResults.error,
       })
       .from(incomingMessages)
       .leftJoin(triageResults, eq(triageResults.messageId, incomingMessages.id))
+      .leftJoin(filterResults, eq(filterResults.messageId, incomingMessages.id))
       .where(where)
       .orderBy(desc(incomingMessages.receivedAt))
       .limit(query.limit)
@@ -186,5 +198,25 @@ export class DashboardRepository {
       .returning();
 
     return row;
+  }
+
+  async findMessage(messageRowId: string) {
+    const [row] = await this.handle.db
+      .select({ id: incomingMessages.id, status: incomingMessages.status })
+      .from(incomingMessages)
+      .where(eq(incomingMessages.id, messageRowId))
+      .limit(1);
+
+    return row ?? null;
+  }
+
+  async requeueForTriage(messageRowId: string, now: Date): Promise<boolean> {
+    const updated = await this.handle.db
+      .update(incomingMessages)
+      .set({ status: 'received', updatedAt: now })
+      .where(eq(incomingMessages.id, messageRowId))
+      .returning({ id: incomingMessages.id });
+
+    return updated.length > 0;
   }
 }

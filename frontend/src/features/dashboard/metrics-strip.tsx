@@ -32,6 +32,7 @@ export function MetricsStrip({ metrics, isLoading, isError }: MetricsStripProps)
   const triaged = metrics?.messages.triaged ?? 0;
   const waiting = (metrics?.messages.received ?? 0) + (metrics?.messages.processing ?? 0);
   const syncProblems = (metrics?.sync.dead ?? 0) + (metrics?.sync.failed ?? 0);
+  const filtered = metrics?.messages.filtered ?? 0;
   const urgencyCounts = URGENCY_ROWS.map((row) => ({
     ...row,
     count: metrics?.triage.byUrgency[row.key] ?? 0,
@@ -113,6 +114,13 @@ export function MetricsStrip({ metrics, isLoading, isError }: MetricsStripProps)
                 <span className="font-medium tabular-nums text-foreground">{row.count}</span>
               </span>
             ))}
+            {filtered > 0 && (
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-2 rounded-full bg-cat-general-ink/60" aria-hidden />
+                difilter
+                <span className="font-medium tabular-nums text-foreground">{filtered}</span>
+              </span>
+            )}
           </div>
           <div
             className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted"

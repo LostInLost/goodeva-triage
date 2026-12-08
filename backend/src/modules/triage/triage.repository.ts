@@ -3,9 +3,16 @@ import { asc, eq } from 'drizzle-orm';
 import type { DbHandle } from '../../database/client';
 import { DB } from '../../database/database.module';
 import type { IncomingMessageRow } from '../../database/repositories/incoming-messages.repository';
-import { incomingMessages, syncAttempts, triageResults } from '../../database/schema';
+import { and, inArray } from 'drizzle-orm';
+import {
+  filterResults,
+  incomingMessages,
+  syncAttempts,
+  triageResults,
+} from '../../database/schema';
 import type { SyncChannel } from '../integrations/sync-adapter';
 import type { TriageOutput } from './triage.schema';
+import type { FilterKind } from './filter/filter-provider';
 
 export interface SaveTriageInput {
   messageRowId: string;
@@ -15,6 +22,17 @@ export interface SaveTriageInput {
   model: string | null;
   latencyMs: number;
   channels: SyncChannel[];
+}
+
+export interface SaveFilterInput {
+  messageRowId: string;
+  decision: 'triage' | 'skip';
+  kind: FilterKind;
+  confidence: number | null;
+  model: string | null;
+  rawResponse: string | null;
+  latencyMs: number | null;
+  error: string | null;
 }
 
 @Injectable()
@@ -82,5 +100,44 @@ export class TriageRepository {
       .update(incomingMessages)
       .set({ status: 'failed', updatedAt: new Date() })
       .where(eq(incomingMessages.id, messageRowId));
+  }
+
+  async saveFilterResult(input: SaveFilterInput): Promise<void> {
+    const now = new Date();
+
+    await this.handle.db.transaction(async (tx) => {
+      await tx.insert(filterResults).values({
+        messageId: input.messageRowId,
+        decision: input.decision,
+        kind: input.kind,
+        confidence: input.confidence,
+        model: input.model,
+        rawResponse: input.rawResponse,
+        latencyMs: input.latencyMs,
+        error: input.error,
+      });
+
+      if (input.decision === 'skip') {
+        await tx
+          .update(incomingMessages)
+          .set({ status: 'filtered', updatedAt: now })
+          .where(eq(incomingMessages.id, input.messageRowId));
+      }
+    });
+  }
+
+  async requeueForTriage(messageRowId: string): Promise<boolean> {
+    const updated = await this.handle.db
+      .update(incomingMessages)
+      .set({ status: 'received', updatedAt: new Date() })
+      .where(
+        and(
+          eq(incomingMessages.id, messageRowId),
+          inArray(incomingMessages.status, ['filtered', 'failed']),
+        ),
+      )
+      .returning({ id: incomingMessages.id });
+
+    return updated.length > 0;
   }
 }

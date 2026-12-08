@@ -80,4 +80,19 @@ export class DashboardController {
 
     return this.dashboard.retrySync(messageId.data, parsedChannel.data);
   }
+
+  @Post('incidents/:id/triage')
+  @HttpCode(200)
+  requeueTriage(@Param('id') id: string) {
+    const messageId = messageIdParamSchema.safeParse(id);
+
+    if (!messageId.success) {
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        message: 'Invalid message id',
+      });
+    }
+
+    return this.dashboard.requeueTriage(messageId.data);
+  }
 }

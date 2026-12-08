@@ -66,6 +66,7 @@ const STATUS_STYLE: Record<MessageStatus, string> = {
   received: 'bg-sync-sending-soft text-sync-sending-ink',
   processing: 'bg-sync-pending-soft text-sync-pending-ink',
   triaged: 'bg-muted text-muted-foreground',
+  filtered: 'bg-cat-general-soft text-cat-general-ink',
   failed: 'bg-sync-failed-soft text-sync-failed-ink',
 };
 
@@ -95,8 +96,10 @@ interface IncidentCardProps {
   index: number;
   overriding: boolean;
   retrying: boolean;
+  requeuing: boolean;
   onOverride: (id: string, category: TriageCategory) => void;
   onRetry: (id: string, channel: SyncChannel) => void;
+  onRequeue: (id: string) => void;
 }
 
 export function IncidentCard({
@@ -104,24 +107,31 @@ export function IncidentCard({
   index,
   overriding,
   retrying,
+  requeuing,
   onOverride,
   onRetry,
+  onRequeue,
 }: IncidentCardProps) {
   const triage = incident.triage;
+  const filter = incident.filter;
   const [category, setCategory] = useState<TriageCategory>(
     triage?.category ?? 'general_inquiry',
   );
 
-  const urgency = triage?.urgency ?? 'medium';
   const sentiment = triage ? SENTIMENT[triage.sentiment] : null;
   const categoryChanged = Boolean(triage) && category !== triage?.category;
   const showSummary = Boolean(triage && triage.summary !== incident.message_text);
+  const cardBorder = triage
+    ? URGENCY_STYLE[triage.urgency].border
+    : incident.status === 'filtered'
+      ? 'border-border'
+      : URGENCY_STYLE.medium.border;
 
   return (
     <article
       className={cn(
         'feed-item rounded-xl border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.05)]',
-        URGENCY_STYLE[urgency].border,
+        cardBorder,
       )}
       style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
     >
@@ -129,9 +139,16 @@ export function IncidentCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold">{incident.customer_name}</h3>
-            <Chip className={URGENCY_STYLE[urgency].chip} dot>
-              {urgency}
-            </Chip>
+            {triage && (
+              <Chip className={URGENCY_STYLE[triage.urgency].chip} dot>
+                {triage.urgency}
+              </Chip>
+            )}
+            {!triage && filter?.decision === 'skip' && (
+              <Chip className="bg-cat-general-soft text-cat-general-ink">
+                difilter: {filter.kind ?? 'other'}
+              </Chip>
+            )}
             {incident.status !== 'triaged' && (
               <Chip className={STATUS_STYLE[incident.status]}>{incident.status}</Chip>
             )}
@@ -143,6 +160,15 @@ export function IncidentCard({
             <time dateTime={incident.received_at}>
               {DATE_FORMAT.format(new Date(incident.received_at))}
             </time>
+            {filter && !triage && filter.confidence !== null && (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  keyakinan filter {Math.round(filter.confidence * 100)}%
+                  {filter.model ? ` (${filter.model})` : ''}
+                </span>
+              </>
+            )}
           </p>
 
           <p className="mt-3 max-w-[70ch] text-sm leading-relaxed">{incident.message_text}</p>
@@ -208,58 +234,76 @@ export function IncidentCard({
                 <p className="text-xs text-muted-foreground">Kategori sesuai.</p>
               )}
             </div>
+          ) : incident.status === 'filtered' ? (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Pesan ini tidak dianalisis LLM karena difilter Jev
+                {filter?.error ? ' (filter error)' : ''}.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                disabled={requeuing}
+                onClick={() => onRequeue(incident.id)}
+              >
+                {requeuing ? 'Memproses...' : 'Triase manual'}
+              </Button>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">Belum ada hasil triase.</p>
           )}
 
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground">Sinkronisasi</p>
-            {incident.syncs.length > 0 ? (
-              incident.syncs.map((sync) => {
-                const Icon = CHANNEL_ICON[sync.channel];
-                const canRetry = sync.status === 'failed' || sync.status === 'dead';
+          {(triage || incident.syncs.length > 0) && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">Sinkronisasi</p>
+              {incident.syncs.length > 0 ? (
+                incident.syncs.map((sync) => {
+                  const Icon = CHANNEL_ICON[sync.channel];
+                  const canRetry = sync.status === 'failed' || sync.status === 'dead';
 
-                return (
-                  <div key={sync.channel} className="space-y-0.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="flex items-center gap-1.5">
-                        <Icon className="size-3.5 text-muted-foreground" aria-hidden />
-                        <span className="font-medium">{sync.channel}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Chip className={SYNC_STYLE[sync.status]} dot>
-                          {sync.status}
-                        </Chip>
-                        {canRetry && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 border-urg-critical/30 px-2 text-urg-critical-ink hover:bg-urg-critical-soft"
-                            disabled={retrying}
-                            aria-label={`Retry sync ${sync.channel}`}
-                            onClick={() => onRetry(incident.id, sync.channel)}
-                          >
-                            <RotateCcw className="size-3" aria-hidden />
-                            Retry
-                          </Button>
-                        )}
-                      </span>
+                  return (
+                    <div key={sync.channel} className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1.5">
+                          <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                          <span className="font-medium">{sync.channel}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <Chip className={SYNC_STYLE[sync.status]} dot>
+                            {sync.status}
+                          </Chip>
+                          {canRetry && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 border-urg-critical/30 px-2 text-urg-critical-ink hover:bg-urg-critical-soft"
+                              disabled={retrying}
+                              aria-label={`Retry sync ${sync.channel}`}
+                              onClick={() => onRetry(incident.id, sync.channel)}
+                            >
+                              <RotateCcw className="size-3" aria-hidden />
+                              Retry
+                            </Button>
+                          )}
+                        </span>
+                      </div>
+                      {(sync.attempts > 1 || sync.last_error) && (
+                        <p className="pl-5 text-[11px] text-muted-foreground">
+                          {sync.attempts > 1 && <>percobaan {sync.attempts}. </>}
+                          {sync.last_error && (
+                            <span className="text-urg-critical-ink">{sync.last_error}</span>
+                          )}
+                        </p>
+                      )}
                     </div>
-                    {(sync.attempts > 1 || sync.last_error) && (
-                      <p className="pl-5 text-[11px] text-muted-foreground">
-                        {sync.attempts > 1 && <>percobaan {sync.attempts}. </>}
-                        {sync.last_error && (
-                          <span className="text-urg-critical-ink">{sync.last_error}</span>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                );
-              })
-            ) : (
-              <p className="text-xs text-muted-foreground">Belum ada baris sinkronisasi.</p>
-            )}
-          </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-muted-foreground">Belum ada baris sinkronisasi.</p>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </article>

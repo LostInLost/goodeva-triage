@@ -27,26 +27,30 @@ Dashboard (web) ──/api/*───────┘                     └─�
 | Tabel | Fungsi | Kunci |
 |---|---|---|
 | `incoming_messages` | Pesan mentah yang diterima | `message_id` unik |
+| `filter_results` | Keputusan filter pra-triase (Jev) per pesan | satu baris per pesan |
 | `triage_results` | Hasil triase terstruktur | satu baris per pesan |
 | `sync_attempts` | Antrean outbox per channel | unik (`message_id`,`channel`), indeks klaim (`status`,`next_retry_at`) |
 | `incident_events` | Event dari aplikasi Laravel | `idempotency_key` unik |
 | `audit_log` | Jejak aksi manual | indeks (`entity_type`,`entity_id`) |
 
 Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
-`message_status`, `triage_source`, `sync_channel`, `sync_status`.
+`message_status`, `triage_source`, `filter_decision`, `filter_kind`, `sync_channel`,
+`sync_status`.
 
 ## Alur
 
-### Sekarang (Fase 4)
+### Sekarang (Fase 5)
 
 1. `GET /api/health` → cek `select 1` ke database.
 2. Database tidak tersedia → `503` dengan `db: down`.
 3. `POST /api/webhooks/incoming-message` → validasi Zod → simpan sebagai `received`.
    Pesan baru `202`; `message_id` duplikat `200` tanpa baris kedua; payload invalid `422`.
-4. Worker klaim baris `received` dengan `FOR UPDATE SKIP LOCKED`, ubah ke `processing`,
-   panggil LLM (default mock), validasi output dengan Zod, satu kali repair, lalu simpan
-   `triage_results` dan ubah status ke `triaged`. Kegagalan provider → fallback
-   deterministik dengan `source = fallback`.
+4. Worker klaim baris `received` dengan `FOR UPDATE SKIP LOCKED`, ubah ke `processing`.
+   Jika `JEV_ENABLED=true`, filter Jev dipanggil lebih dulu dan hasilnya dicatat di
+   `filter_results`. Keputusan `skip` → status `filtered`, LLM tidak dipanggil. Filter
+   error/kosong → **fail-open**, pesan lanjut ke LLM. Setelah itu LLM (default mock)
+   dipanggil, output divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
+   status menjadi `triaged`. Kegagalan provider → fallback deterministik.
 5. Bila urgency `high`/`critical`, triase menulis dua baris `sync_attempts` (`notion`,
    `whatsapp`) dalam transaksi yang sama.
 6. Worker sync klaim baris `pending`/`failed` yang due dengan `FOR UPDATE SKIP LOCKED`,
@@ -56,6 +60,9 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 7. Dashboard membaca metrics + feed (join pesan, triase, sync), mengubah kategori
    (mencatat `audit_log`), dan me-retry sync `failed`/`dead` menjadi `pending`
    (menolak dengan `409` bila status tidak bisa di-retry).
+8. Pesan `filtered` tetap tampil di dashboard dan bisa di-requeue lewat
+   `POST /api/dashboard/incidents/:id/triage` (dicatat di `audit_log`), lalu diproses
+   ulang oleh worker tanpa filter.
 
 ### Target (fase berikutnya)
 
@@ -71,6 +78,8 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 |---|---|
 | Database mati | health `503`; API mengembalikan error bertipe, bukan stack trace |
 | LLM timeout/5xx | triase selesai lewat fallback deterministik; pesan tidak hilang |
+| Filter Jev timeout/402/key kosong | fail-open: pesan langsung ke LLM, error dicatat di `filter_results` |
+| Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |
 | Worker mati saat `sending` | lease `leased_at` kedaluwarsa → kembali `pending` |
 | Webhook duplikat | `200` dengan data lama, tanpa efek samping kedua |
@@ -80,4 +89,5 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 
 - Tanpa Redis/BullMQ: Postgres adalah antrean.
 - Tanpa auth/RBAC, WebSocket, dan integrasi nyata pada fase ini.
+- Jev bersifat opsional (`JEV_ENABLED=false` default); sistem tetap berfungsi tanpanya.
 - Tanpa kode Laravel; hanya kontrak `POST /api/incidents/order-status`.

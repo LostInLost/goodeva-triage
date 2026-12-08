@@ -4,6 +4,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -34,7 +35,19 @@ export const messageStatusEnum = pgEnum('message_status', [
   'received',
   'processing',
   'triaged',
+  'filtered',
   'failed',
+]);
+
+export const filterDecisionEnum = pgEnum('filter_decision', ['triage', 'skip']);
+
+export const filterKindEnum = pgEnum('filter_kind', [
+  'complaint',
+  'question',
+  'praise',
+  'spam',
+  'internal',
+  'other',
 ]);
 
 export const triageSourceEnum = pgEnum('triage_source', ['llm', 'fallback', 'manual']);
@@ -87,6 +100,25 @@ export const triageResults = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex('triage_results_message_id_uq').on(table.messageId)],
+);
+
+export const filterResults = pgTable(
+  'filter_results',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => incomingMessages.id, { onDelete: 'cascade' }),
+    decision: filterDecisionEnum('decision').notNull(),
+    kind: filterKindEnum('kind').notNull(),
+    confidence: real('confidence'),
+    model: text('model'),
+    rawResponse: text('raw_response'),
+    latencyMs: integer('latency_ms'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('filter_results_message_id_uq').on(table.messageId)],
 );
 
 export const syncAttempts = pgTable(

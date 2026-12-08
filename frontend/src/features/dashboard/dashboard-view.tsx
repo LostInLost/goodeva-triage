@@ -16,12 +16,13 @@ import {
   useDashboardMetrics,
   useIncidents,
   useOverrideCategory,
+  useRequeueTriage,
   useRetrySync,
 } from './use-dashboard';
 
 const CATEGORIES: TriageCategory[] = ['bug', 'billing', 'feature_request', 'general_inquiry'];
 const URGENCIES: TriageUrgency[] = ['low', 'medium', 'high', 'critical'];
-const STATUSES: MessageStatus[] = ['received', 'processing', 'triaged', 'failed'];
+const STATUSES: MessageStatus[] = ['received', 'processing', 'triaged', 'filtered', 'failed'];
 
 interface FilterState {
   category: TriageCategory | '';
@@ -42,6 +43,7 @@ export function DashboardView() {
   const metrics = useDashboardMetrics();
   const incidents = useIncidents(filters);
   const override = useOverrideCategory();
+  const requeue = useRequeueTriage();
   const retry = useRetrySync();
 
   const updateFilter = <K extends keyof FilterState>(key: K, value: FilterState[K]): void => {
@@ -54,6 +56,10 @@ export function DashboardView() {
 
   const handleRetry = (id: string, channel: SyncChannel): void => {
     retry.mutate({ id, channel });
+  };
+
+  const handleRequeue = (id: string): void => {
+    requeue.mutate({ id });
   };
 
   return (
@@ -197,8 +203,10 @@ export function DashboardView() {
               index={index}
               overriding={override.isPending}
               retrying={retry.isPending}
+              requeuing={requeue.isPending}
               onOverride={handleOverride}
               onRetry={handleRetry}
+              onRequeue={handleRequeue}
             />
           ))}
         </div>

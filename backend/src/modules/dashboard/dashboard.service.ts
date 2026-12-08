@@ -55,6 +55,15 @@ export class DashboardService {
               source: row.source,
             }
           : null,
+        filter: row.filterDecision
+          ? {
+              decision: row.filterDecision,
+              kind: row.filterKind,
+              confidence: row.filterConfidence,
+              model: row.filterModel,
+              error: row.filterError,
+            }
+          : null,
         syncs: syncs
           .filter((sync) => sync.messageId === row.id)
           .map((sync) => ({
@@ -78,10 +87,7 @@ export class DashboardService {
       throw new NotFoundException('triage result not found for this message');
     }
 
-    const updated = await this.repository.updateCategory(
-      triage.id,
-      category,
-    );
+    const updated = await this.repository.updateCategory(triage.id, category);
 
     await this.repository.appendAudit({
       actor: 'dashboard',
@@ -133,5 +139,33 @@ export class DashboardService {
       status: updated.status,
       attempts: updated.attempts,
     };
+  }
+
+  async requeueTriage(messageRowId: string) {
+    const message = await this.repository.findMessage(messageRowId);
+
+    if (!message) {
+      throw new NotFoundException('message not found');
+    }
+
+    if (message.status !== 'filtered' && message.status !== 'failed') {
+      throw new ConflictException(
+        `message is ${message.status}; only filtered or failed messages can be requeued`,
+      );
+    }
+
+    const now = this.clock.now();
+    await this.repository.requeueForTriage(messageRowId, now);
+
+    await this.repository.appendAudit({
+      actor: 'dashboard',
+      action: 'triage.requeue',
+      entityType: 'incoming_message',
+      entityId: messageRowId,
+      before: { status: message.status },
+      after: { status: 'received' },
+    });
+
+    return { id: messageRowId, status: 'received' };
   }
 }

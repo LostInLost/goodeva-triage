@@ -4,11 +4,12 @@ Layanan untuk menerima pesan pelanggan (simulasi webhook WhatsApp), menjalankan 
 AI, menyimpan hasilnya, lalu menyinkronkan insiden ke workspace operasional (simulasi
 Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter.
 
-> **Status: Fase 4 — dashboard operasional.**
+> **Status: Fase 5 — filter Jev opsional.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
-> idempotensi), worker triase (LLM mock, validasi output, fallback deterministik), worker
-> sinkronisasi (Notion/WhatsApp mock, retry backoff, dead letter, lease), serta dashboard
-> Next.js untuk metrics, incident feed, override kategori, dan retry sync.
+> idempotensi), filter pra-triase Jev (opt-in, fail-open), worker triase (LLM mock,
+> validasi output, fallback deterministik), worker sinkronisasi (mock, retry, dead
+> letter, lease), serta dashboard Next.js untuk metrics, feed, override kategori,
+> retry sync, dan triase manual untuk pesan yang difilter.
 
 ## Arsitektur singkat
 
@@ -80,6 +81,14 @@ Compose mengimpor file `.env` lewat `env_file`, jadi nilai tidak ditulis di YAML
 ikut ke dalam image. `.env` tidak pernah di-commit; repo hanya berisi `.env.example`
 dengan placeholder.
 
+### Filter Jev (opsional)
+
+`JEV_ENABLED=false` adalah default: semua pesan langsung ke LLM. Set
+`JEV_ENABLED=true` + `JEV_API_KEY` untuk memakai Jev sebagai *gatekeeper* murah sebelum
+LLM. Jika Jev mati, timeout, atau key kosong, sistem **fail-open**: pesan tetap dianalisis
+LLM. Pesan yang difilter berstatus `filtered`, tetap terlihat di dashboard, dan bisa
+dikembalikan ke antrean lewat tombol **Triase manual**.
+
 ## API
 
 ### `POST /api/webhooks/incoming-message`
@@ -109,6 +118,7 @@ maksimal 4000 karakter.
 | `GET /api/dashboard/metrics` | Hitungan pesan, triase per kategori/urgensi, status sync |
 | `GET /api/dashboard/incidents` | Feed dengan filter `category`, `urgency`, `status`, `limit`, `offset` |
 | `PATCH /api/dashboard/incidents/:id/triage` | Override kategori (`source=manual`, tercatat di `audit_log`) |
+| `POST /api/dashboard/incidents/:id/triage` | Requeue pesan `filtered`/`failed` agar ditriase ulang |
 | `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
 
 UI tersedia di `http://localhost:3001`: ringkasan operasional (termasuk distribusi

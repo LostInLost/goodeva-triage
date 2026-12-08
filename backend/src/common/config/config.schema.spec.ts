@@ -8,8 +8,21 @@ describe('envSchema', () => {
     });
 
     expect(parsed.LLM_PROVIDER).toBe('mock');
+    expect(parsed.JEV_ENABLED).toBe(false);
+    expect(parsed.JEV_MODEL).toBe('jev-1.14');
     expect(parsed.NOTION_MODE).toBe('mock');
     expect(parsed.PORT).toBe(3000);
+  });
+
+  it('enables the Jev filter only when explicitly requested', () => {
+    const parsed = envSchema.parse({
+      DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/triage',
+      JEV_ENABLED: 'true',
+      JEV_API_KEY: 'test-key',
+    });
+
+    expect(parsed.JEV_ENABLED).toBe(true);
+    expect(parsed.JEV_API_KEY).toBe('test-key');
   });
 
   it('rejects a missing DATABASE_URL', () => {
@@ -18,4 +31,3 @@ describe('envSchema', () => {
     expect(result.success).toBe(false);
   });
 });
-

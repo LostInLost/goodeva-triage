@@ -81,3 +81,14 @@ export function retrySync(messageRowId: string, channel: SyncChannel): Promise<R
   );
 }
 
+export interface RequeueTriageResponse {
+  id: string;
+  status: string;
+}
+
+export function requeueTriage(messageRowId: string): Promise<RequeueTriageResponse> {
+  return sendJson<RequeueTriageResponse>(
+    `/api/dashboard/incidents/${messageRowId}/triage`,
+    'POST',
+  );
+}
