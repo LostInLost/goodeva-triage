@@ -126,7 +126,7 @@ docker-compose.yml
   metadata — which NestJS dependency injection requires.
 - `web` runs Next.js on **Bun** (`bun run build`, then `bun .next/standalone/server.js`).
   If Next fails under Bun, the documented fallback is to run only this container on
-  Node 22; record why in `docs/decisions.md`.
+  Node 24; record why in `docs/decisions.md`.
 - Backend TypeScript config must declare `experimentalDecorators` and
   `emitDecoratorMetadata` **directly** in `backend/tsconfig.json`. Bun ignores those
   flags when they are inherited from an extended config.
