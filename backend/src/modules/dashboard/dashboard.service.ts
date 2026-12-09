@@ -166,7 +166,11 @@ export class DashboardService {
     }
 
     const now = this.clock.now();
-    await this.repository.requeueForTriage(messageRowId, now);
+    const requeued = await this.repository.requeueForTriage(messageRowId, now);
+
+    if (!requeued) {
+      throw new ConflictException('message changed while it was being requeued');
+    }
 
     await this.repository.appendAudit({
       actor: 'dashboard',

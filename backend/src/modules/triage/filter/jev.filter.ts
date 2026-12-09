@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import type { FilterDecision, FilterKind, TriageFilter } from './filter-provider';
 
 const FILTER_KINDS: FilterKind[] = [
@@ -34,14 +35,16 @@ const QUESTIONS = {
   },
 };
 
-interface JevAnswers {
-  needs_triage?: { noul?: number };
-  message_kind?: { choice?: string };
-}
-
-interface JevResponse {
-  answers?: JevAnswers;
-}
+/**
+ * Both answers are required. A partial payload is a broken response, not a "no":
+ * the caller must fail open instead of treating the missing probability as zero.
+ */
+const jevResponseSchema = z.object({
+  answers: z.object({
+    needs_triage: z.object({ noul: z.number().min(0).max(1) }),
+    message_kind: z.object({ choice: z.string() }),
+  }),
+});
 
 export interface JevOptions {
   baseUrl: string;
@@ -83,22 +86,28 @@ export class JevFilter implements TriageFilter {
       throw new Error(`jev responded with ${response.status}`);
     }
 
-    const body = (await response.json()) as JevResponse;
-    const probability = body.answers?.needs_triage?.noul ?? 0;
-    const rawKind = body.answers?.message_kind?.choice;
-    const kind: FilterKind =
-      rawKind && FILTER_KINDS.includes(rawKind as FilterKind)
-        ? (rawKind as FilterKind)
-        : 'other';
+    const body: unknown = await response.json();
+    const parsed = jevResponseSchema.safeParse(body);
+
+    if (!parsed.success) {
+      // Keep a short copy of the payload so the audit row still shows what broke.
+      throw new Error(`jev response invalid: ${JSON.stringify(body).slice(0, 200)}`);
+    }
+
+    const { needs_triage, message_kind } = parsed.data.answers;
+    const probability = needs_triage.noul;
+    const rawKind = message_kind.choice;
+    const kind: FilterKind = FILTER_KINDS.includes(rawKind as FilterKind)
+      ? (rawKind as FilterKind)
+      : 'other';
 
     return {
       needsTriage: probability >= 0.5,
       kind,
-      confidence: probability,
+      needsTriageProbability: probability,
       model: this.options.model,
-      rawResponse: JSON.stringify(body.answers ?? {}),
+      rawResponse: JSON.stringify(parsed.data.answers),
       latencyMs: Date.now() - startedAt,
     };
   }
 }
-

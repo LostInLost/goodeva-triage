@@ -232,8 +232,13 @@ export class DashboardRepository {
   async requeueForTriage(messageRowId: string, now: Date): Promise<boolean> {
     const updated = await this.handle.db
       .update(incomingMessages)
-      .set({ status: 'received', updatedAt: now })
-      .where(eq(incomingMessages.id, messageRowId))
+      .set({ status: 'received', filterBypass: true, updatedAt: now })
+      .where(
+        and(
+          eq(incomingMessages.id, messageRowId),
+          inArray(incomingMessages.status, ['filtered', 'failed']),
+        ),
+      )
       .returning({ id: incomingMessages.id });
 
     return updated.length > 0;

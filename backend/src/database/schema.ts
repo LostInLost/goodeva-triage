@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -73,6 +74,8 @@ export const incomingMessages = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
     rawPayload: jsonb('raw_payload').$type<Record<string, unknown>>().notNull(),
     status: messageStatusEnum('status').default('received').notNull(),
+    // Set by a manual requeue so the worker triages instead of applying the filter again.
+    filterBypass: boolean('filter_bypass').default(false).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

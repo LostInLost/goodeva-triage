@@ -267,12 +267,15 @@ dashboard -> api (metrics, feed, override, retry) -> same database
     silently loses a notification the customer was promised, or a message the customer
     sent.
 13. **The pre-filter is opt-in and fail-open.** Jev may only answer "needs triage" and
-    message kind; it never decides category, urgency, routing, or side effects. When
-    `JEV_ENABLED=false`, the key is empty, or the filter errors, every message goes
-    straight to the LLM. A skipped message stays visible and requeueable from the
-    dashboard.
+    message kind; it never decides category, urgency, routing, or side effects. The gate
+    skips a message only when both answers agree — the kind is not `complaint`/`question`
+    and the filter says no triage is needed — so an actionable message is never dropped by
+    a low probability. When `JEV_ENABLED=false`, the key is empty, the filter errors, or
+    its response is incomplete, every message goes straight to the LLM. A skipped message
+    stays visible, and a manual requeue bypasses the filter (`filter_bypass`).
 
-Data model baseline: `incoming_messages`, `filter_results`, `triage_results`,
+Data model baseline: `incoming_messages` (`filter_bypass` marks a manual retriage),
+`filter_results`, `triage_results`,
 `sync_attempts` (unique per `message_id` + `channel`, with `leased_at`), `incident_events`
 (unique `idempotency_key`), `audit_log`. Add tables only after updating
 `docs/architecture.md` and `docs/decisions.md`.
@@ -352,10 +355,11 @@ Required coverage (minimum; more is welcome):
 | 16 | Jev filter (opt-in) skips a non-actionable message: status `filtered`, LLM not called |
 | 17 | Jev filter errors or is disabled: the message is still triaged by the LLM (fail open) |
 | 18 | A `filtered` message can be requeued for manual triage and the action is audited |
+| 19 | A manually requeued `filtered` message is triaged without calling the filter again |
 
 Coverage map: rows 1–2 are payload validation (success and failure), rows 4–8 are
 AI-output parsing and fallback, rows 9–10 are external-API failure handling, rows 16–18
-are the optional Jev gate and manual requeue.
+are the optional Jev gate and manual requeue, and row 19 is the filter bypass.
 
 Rules:
 

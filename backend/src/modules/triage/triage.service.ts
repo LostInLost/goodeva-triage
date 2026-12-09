@@ -4,9 +4,11 @@ import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
 import { Clock } from '../../common/clock';
 import { TriageRepository } from '../../database/repositories/triage.repository';
+import type { IncomingMessageRow } from '../../database/repositories/incoming-messages.repository';
 import { LLM_PROVIDER, type LlmCompletion, type LlmProvider } from './llm/llm-provider';
 import type { SyncChannel } from '../integrations/sync-adapter';
 import { TRIAGE_FILTER, type TriageFilter } from './filter/filter-provider';
+import { gateDecision } from './filter/gate-policy';
 
 @Injectable()
 export class TriageService {
@@ -30,7 +32,7 @@ export class TriageService {
     }
 
     try {
-      const skipped = await this.applyFilter(message.id, message.messageText);
+      const skipped = await this.applyFilter(message);
       if (skipped) {
         return true;
       }
@@ -44,16 +46,28 @@ export class TriageService {
     return true;
   }
 
-  async requeue(messageRowId: string): Promise<boolean> {
-    return this.repository.requeueForTriage(messageRowId);
-  }
-
   /** Requeues `processing` rows whose worker died before writing a result. */
   async reclaimStale(leaseMs: number): Promise<number> {
     return this.repository.reclaimStale(this.clock.now(), leaseMs);
   }
 
-  private async applyFilter(messageRowId: string, text: string): Promise<boolean> {
+  /**
+   * Applies the opt-in pre-triage filter. Returns true when the message was skipped.
+   *
+   * A manual requeue bypasses the filter: the operator asked for triage, so the skip
+   * decision stored earlier must not trap the message in the queue again.
+   */
+  private async applyFilter(message: IncomingMessageRow): Promise<boolean> {
+    if (message.filterBypass) {
+      if (this.filter) {
+        this.logger.log(
+          `triage filter bypassed message_id=${message.messageId} reason=manual-requeue`,
+        );
+      }
+
+      return false;
+    }
+
     if (!this.filter) {
       return false;
     }
@@ -61,24 +75,31 @@ export class TriageService {
     const startedAt = Date.now();
 
     try {
-      const decision = await this.filter.review(text);
+      const decision = await this.filter.review(message.messageText);
 
       const stored = await this.repository.saveFilterResult({
-        messageRowId,
-        decision: decision.needsTriage ? 'triage' : 'skip',
+        messageRowId: message.id,
+        decision: gateDecision(decision),
         kind: decision.kind,
-        confidence: decision.confidence,
+        confidence: decision.needsTriageProbability,
         model: decision.model,
         rawResponse: decision.rawResponse,
         latencyMs: decision.latencyMs,
         error: null,
       });
 
-      return stored === 'skip';
+      if (stored === 'skip') {
+        this.logger.log(
+          `message filtered message_id=${message.messageId} kind=${decision.kind} needs_triage_probability=${decision.needsTriageProbability}`,
+        );
+        return true;
+      }
+
+      return false;
     } catch (error) {
       // Fail open: a broken filter must never hide a customer message from triage.
       await this.repository.saveFilterResult({
-        messageRowId,
+        messageRowId: message.id,
         decision: 'triage',
         kind: 'other',
         confidence: null,

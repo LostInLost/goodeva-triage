@@ -29,6 +29,13 @@
       "when": 1796795102374,
       "tag": "0003_sync_response",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796815297615,
+      "tag": "0004_filter_bypass",
+      "breakpoints": true
     }
   ]
 }
