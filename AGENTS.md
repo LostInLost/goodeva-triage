@@ -137,6 +137,8 @@ Rules:
 - Services never touch `req`/`res` and never import Nest HTTP decorators beyond injection.
 - **Drizzle is used only inside `database/repositories/`.** The job claim uses
   `.for('update', { skipLocked: true })`; raw SQL requires a comment explaining why.
+  ESLint (`no-restricted-imports`) rejects `drizzle-orm` and `database/schema` imports
+  anywhere else in `src/`; only `test/helpers/**` fixtures may open their own connection.
 - `integrations/` is the only place that performs outbound HTTP.
 - `main.worker.ts` must never import a controller; the worker has no HTTP surface.
 

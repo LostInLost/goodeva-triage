@@ -19,6 +19,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "Buat draft struktur AGENTS.md" | Kerangka 10 bagian, lalu versi lengkap |
 | "Siapkan plan untuk init arsitektur" | Rencana Fase 0 (stack, skema, compose, verifikasi) |
 | "Coba audit, harusnya kalau chat nya setelah di triase muncul sebagai High atau Critical, dia akan membuat trigger notion dan whatsapp mock api…" | Audit jalur sync + perbaikan artefak mock (ADR-014) |
+| "tolong cek drizzle boundary, harusnya di impor ke repository bukan di module" | Audit + pemindahan repository ke `database/repositories/` + pagar ESLint (ADR-015) |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -71,6 +72,11 @@ catatan di memory.
   `mask.spec.ts`, 2 spec adapter, 2 test dashboard e2e, perluasan sync e2e, dan
   `sync-delivery.test.ts` di frontend. Verifikasi live: pesan high menghasilkan tiket
   Notion + balasan WhatsApp tersamarkan di DB/API/DOM, pesan low tidak menghasilkan sync.
+- Pengetatan batas Drizzle (ADR-015): `dashboard`/`sync`/`triage` repository dipindah ke
+  `src/database/repositories/`, tipe nilai kolom diturunkan dari skema
+  (`$inferSelect`) sehingga lapisan database tidak mengimpor kontrak module, dan
+  `no-restricted-imports` di ESLint menolak `drizzle-orm`/`database/schema` di luar
+  `src/database/`. Nama kelas, wiring DI, query, dan kontrak HTTP tidak berubah.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
@@ -84,6 +90,7 @@ catatan di memory.
 | Compose membawa kredensial default | fallback `postgres:postgres` di YAML dan `.env.example` | hapus fallback; `env_file: .env` + placeholder `change-me-local` | `docker compose config` lulus; env container terisi dari `.env`; image tanpa `.env` |
 | `NOTION_MODE`/`WHATSAPP_MODE` tidak berpengaruh apa pun | env divalidasi & didokumentasikan, tetapi `sync.module.ts` selalu menyuntikkan mock | hapus kedua env dari skema, spec, `.env.example`, README sampai ada adapter real | typecheck + 73 test backend lulus |
 | Notion/WhatsApp "terkirim" tanpa bukti tiket/balasan | adapter mock hanya mengembalikan string id; `senderPhone` diabaikan; worker tidak mencetak log | adapter membangun artefak deterministik + `sync_attempts.response` + log terstruktur + tampilan dashboard (ADR-014) | DB, API, log, dan DOM diperiksa untuk pesan high dan low |
+| Tiga repository Drizzle hidup di `src/modules/*/` dan mengimpor `drizzle-orm` + `database/schema` | repository dibuat di dekat service-nya saat fase dashboard/sync/triase, tanpa penegak aturan layout; pemindahan apa adanya akan membalik arah dependensi | pindah ke `src/database/repositories/`, tipe enum turunan skema, bentuk input dideklarasikan repository, aturan ESLint `no-restricted-imports` (ADR-015) | tsc + lint 0 dengan uji negatif `eslint --stdin` pada `src/modules/probe.ts`; Docker: 73 test lulus, typecheck + lint container 0 |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.

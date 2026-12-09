@@ -37,6 +37,11 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
 `message_status`, `triage_source`, `filter_decision`, `filter_kind`, `sync_channel`,
 `sync_status`.
 
+Lapisan backend bersifat satu arah: `modules/` → `database/repositories/` →
+`database/schema.ts`. Query builder Drizzle hanya muncul di `database/repositories/`
+(ditegakkan ESLint); module menyuntikkan repository dan mengirim tipe kontrak Zod,
+sedangkan tipe nilai kolom diturunkan dari skema.
+
 ## Alur
 
 ### Sekarang (Fase 5)

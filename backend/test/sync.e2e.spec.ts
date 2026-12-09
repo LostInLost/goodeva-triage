@@ -10,7 +10,7 @@ import {
   type SyncResult,
 } from '../src/modules/integrations/sync-adapter';
 import { SYNC_POLICY } from '../src/modules/sync/sync.policy';
-import { SyncRepository } from '../src/modules/sync/sync.repository';
+import { SyncRepository } from '../src/database/repositories/sync.repository';
 import { SyncService } from '../src/modules/sync/sync.service';
 import {
   insertSyncAttempt,

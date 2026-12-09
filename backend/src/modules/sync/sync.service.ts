@@ -5,7 +5,7 @@ import {
   SYNC_ADAPTERS,
   type SyncAdapter,
 } from '../integrations/sync-adapter';
-import { SyncRepository } from './sync.repository';
+import { SyncRepository } from '../../database/repositories/sync.repository';
 import {
   backoffDelay,
   isDeadLetter,

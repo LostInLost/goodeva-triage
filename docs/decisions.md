@@ -197,3 +197,37 @@ dan membutuhkan saklar mode lagi. Guard WhatsApp untuk integrasi nyata — abaik
 echo, opt-out, dedupe per `(phone, topic, window)` — belum diimplementasikan karena
 payload webhook belum membawa field tersebut; mock tidak melakukan I/O jaringan sehingga
 tidak dapat membuat loop balasan.
+
+## ADR-015 — Drizzle hanya di `database/repositories/`
+
+**Konteks.** Layout backend menaruh schema, client, migrasi, dan repository di
+`src/database/`, dengan aturan "Drizzle hanya dipakai di `database/repositories/`". Audit
+menemukan tiga repository (`dashboard`, `sync`, `triage`) hidup di `src/modules/*/` dan
+mengimpor `drizzle-orm` serta `database/schema` langsung. Selain melanggar aturan, file
+itu membuat pemindahan tidak mungkin dilakukan apa adanya: repository tersebut memakai
+tipe kontrak milik module (`TriageCategory`, `TriageOutput`, `FilterKind`, `SyncChannel`),
+sehingga memindahkannya akan membalik arah dependensi (`database` → `modules`).
+
+**Keputusan.** Ketiga file dipindah ke `src/database/repositories/` dengan nama kelas dan
+wiring DI yang sama (tetap provider di module fiturnya, seperti `HealthRepository` dan
+`IncomingMessagesRepository`). Tipe nilai kolom diturunkan dari skema di
+`database/schema.ts` (`(typeof table.$inferSelect)['column']`), jadi repository tidak
+mengimpor tipe module; repository mendeklarasikan bentuk inputnya sendiri (`FeedQuery`,
+`SaveTriageInput.output`), dan `tsc` yang menjamin tipe kontrak Zod dari module tetap
+kompatibel secara struktural. Batas ditegakkan ESLint `no-restricted-imports` untuk
+`drizzle-orm`, `drizzle-orm/*`, dan `**/database/schema` di `src/**` kecuali
+`src/database/**`; helper test (`test/helpers/**`) dikecualikan karena memang membangun
+fixture sendiri.
+
+**Alternatif yang ditolak.** (a) Membiarkan repository di module dan memakai `import type`
+ke arah database: arah dependensi tetap terbalik, dan file tidak sesuai layout yang
+sudah didokumentasikan. (b) Mengekspor repository global dari `DatabaseModule`: wiring
+yang sekarang konsisten per fitur jadi tersembunyi. (c) Menjadikan batas ini konvensi
+tanpa penegak: drift yang baru saja terjadi akan terulang.
+
+**Konsekuensi.** Module tidak lagi mengenal query builder; perubahan skema langsung
+memperbarui tipe yang dipakai repository; perbedaan bentuk antara kontrak Zod dan kolom
+tertangkap `tsc` di call site. Duplikasi daftar nilai enum antara schema dan Zod
+(`triage.schema.ts`, `dashboard.schema.ts`) belum disatukan dan menjadi follow-up
+terpisah. Kontrak HTTP, skema, dan query tidak berubah — perilaku dibuktikan ulang oleh
+suite e2e yang sama.

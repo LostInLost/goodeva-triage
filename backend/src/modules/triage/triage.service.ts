@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { classifyMessage } from './triage.fallback';
 import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
-import { TriageRepository } from './triage.repository';
+import { TriageRepository } from '../../database/repositories/triage.repository';
 import {
   LLM_PROVIDER,
   type LlmCompletion,

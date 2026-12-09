@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull, lt, lte, or } from 'drizzle-orm';
-import type { DbHandle } from '../../database/client';
-import { DB } from '../../database/database.module';
+import type { DbHandle } from '../client';
+import { DB } from '../database.module';
 import {
   incomingMessages,
   syncAttempts,
   triageResults,
-} from '../../database/schema';
-import type { SyncChannel, SyncResponse } from '../integrations/sync-adapter';
+  type SyncChannel,
+} from '../schema';
 
 export interface ClaimedSync {
   id: string;
@@ -88,7 +88,7 @@ export class SyncRepository {
 
   async markSent(
     id: string,
-    params: { externalId: string; response: SyncResponse; now: Date },
+    params: { externalId: string; response: Record<string, unknown>; now: Date },
   ): Promise<void> {
     await this.handle.db
       .update(syncAttempts)
