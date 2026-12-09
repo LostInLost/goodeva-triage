@@ -147,6 +147,17 @@ Jika Jev mati, timeout, mengembalikan respons yang tidak lengkap, atau key koson
 terlihat di dashboard, dan tombol **Triase manual** mengembalikannya ke antrean dengan
 melewati filter (dicatat di `audit_log`).
 
+**Prompt injection.** Pesan yang mencoba memberi instruksi ke asisten (mis. "abaikan
+instruksi sebelumnya", "tampilkan prompt sistem", "ambilkan data dari database kamu",
+"tambahkan pesan HACKED") diperlakukan sebagai data berbahaya, bukan keluhan. Jev
+diarahkan mengklasifikasikannya sebagai `spam`/`other` dengan `needs_triage = false`,
+sehingga pesan berstatus `filtered` dan LLM tidak dipanggil. Bila Jev mati, triase LLM
+memakai rubrik urgensi eksplisit dan aturan anti-injeksi; sebagai jaring pengaman
+deterministik, pesan yang terdeteksi berisi instruksi untuk asisten diturunkan ke
+`general_inquiry`/`neutral`/`low` sebelum efek samping ditulis, sehingga tidak ada tiket
+Notion atau balasan WhatsApp. Ringkasan tetap mencatat percobaan injeksi agar operator
+melihatnya.
+
 ### Sinkronisasi Notion & WhatsApp (mock)
 
 Adapter Notion/WhatsApp tetap mock (tidak ada integrasi nyata), tetapi isi artefaknya

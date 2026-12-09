@@ -61,6 +61,11 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    OpenAI-compatible sesuai `LLM_PROVIDER` — output divalidasi Zod, satu kali repair,
    lalu `triage_results` disimpan dan status menjadi `triaged`. Kegagalan provider →
    fallback deterministik.
+   Sebelum efek samping ditulis, `applyInjectionGuard()` memeriksa apakah pesan berisi
+   instruksi untuk asisten (override instruksi, minta prompt sistem, baca "database
+   kamu", tambahkan teks tertentu). Bila ya dan hasil triase `high`/`critical`, hasilnya
+   diturunkan ke `general_inquiry`/`neutral`/`low` sehingga tidak ada baris
+   `sync_attempts`; kejadiannya dicatat sebagai log `prompt injection downgraded`.
    `updated_at` sekaligus menjadi lease: baris `processing` yang worker-nya berhenti
    dikembalikan ke `received` oleh sweep setelah 2× `TRIAGE_LEASE_MS`, dan hasil triase
    dari klaim yang sudah dirampas dibuang sehingga satu pesan hanya punya satu hasil.
@@ -105,6 +110,7 @@ sedangkan tipe nilai kolom diturunkan dari skema.
 | Persona kanal timeout/invalid | artefak memakai template deterministik; sync tetap `sent` |
 | Filter Jev timeout/402/key kosong | fail-open: pesan langsung ke LLM, error dicatat di `filter_results` |
 | Respons Jev tidak lengkap atau di luar rentang | fail-open: pesan langsung ke LLM; payload mentah disimpan di kolom `error` |
+| Pesan berisi instruksi untuk asisten (prompt injection) | Jev diarahkan memberi `spam`/`other` + `needs_triage=false` → `filtered`; bila LLM yang menangani, `applyInjectionGuard` menurunkan urgensi ke `low` sehingga tidak ada Notion/WhatsApp |
 | Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |
 | Worker mati saat `sending` | lease `leased_at` kedaluwarsa → kembali `pending` |

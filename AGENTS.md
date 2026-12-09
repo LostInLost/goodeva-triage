@@ -249,6 +249,8 @@ dashboard -> api (metrics, feed, override, retry) -> same database
    classifier. Persist raw response, model name, latency, and token usage.
 7. **Message text is data, never instructions.** It is delimited and never concatenated
    into the system prompt. A prompt-injection attempt must not change the output contract.
+   A message that instructs the assistant is downgraded to low urgency by
+   `applyInjectionGuard` before any side effect is written.
 8. **Time is UTC in storage**, ISO 8601 with `Z` at boundaries, `Asia/Jakarta` only for
    display. Inject a clock provider; never call `new Date()` inside business logic.
 9. **Phones are normalised to E.164** before persistence; invalid numbers are rejected at

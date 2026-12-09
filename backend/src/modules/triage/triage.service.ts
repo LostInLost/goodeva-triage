@@ -9,6 +9,7 @@ import { LLM_PROVIDER, type LlmCompletion, type LlmProvider } from './llm/llm-pr
 import type { SyncChannel } from '../integrations/sync-adapter';
 import { TRIAGE_FILTER, type TriageFilter } from './filter/filter-provider';
 import { gateDecision } from './filter/gate-policy';
+import { applyInjectionGuard } from './triage.injection';
 
 @Injectable()
 export class TriageService {
@@ -140,7 +141,15 @@ export class TriageService {
     }
 
     const source = output ? 'llm' : 'fallback';
-    const result = output ?? classifyMessage(text);
+    const guarded = applyInjectionGuard(text, output ?? classifyMessage(text));
+    const result = guarded.output;
+
+    if (guarded.downgraded) {
+      this.logger.warn(
+        `prompt injection downgraded message_id=${messageId} source=${source} model_urgency=${output?.urgency ?? 'fallback'}`,
+      );
+    }
+
     const channels: SyncChannel[] =
       result.urgency === 'high' || result.urgency === 'critical' ? ['notion', 'whatsapp'] : [];
 
