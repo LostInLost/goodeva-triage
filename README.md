@@ -189,19 +189,46 @@ Endpoint OpenCode Go menolak request tanpa header `x-opencode-session`, jadi pro
 membuat UUID sesi otomatis bila `LLM_BASE_URL` mengarah ke `opencode.ai`. Provider
 OpenAI-compatible lain mengabaikan header itu.
 
+**Bentuk `LLM_BASE_URL`.** Isinya harus **root API** (berakhir di versi seperti `/v1`),
+bukan endpoint `…/chat/completions`. Slash di akhir dan endpoint yang terlanjur disalin
+penuh dinormalisasi otomatis, sedangkan query string (`?api-version=…`) ditolak dengan
+pesan jelas karena klien tidak bisa memenuhinya.
+
+| Provider | `LLM_BASE_URL` |
+|---|---|
+| OpenAI | `https://api.openai.com/v1` (default) |
+| OpenRouter | `https://openrouter.ai/api/v1` (default) |
+| Gemini (endpoint OpenAI-compatible) | `https://generativelanguage.googleapis.com/v1beta/openai` (default) |
+| OpenCode Go | `https://opencode.ai/inference/go/v1` |
+| Ollama / vLLM / LM Studio / gateway internal | `<host>/v1` |
+
+`LLM_PROVIDER` hanya menerima `openai`, `openrouter`, `gemini`, atau `mock`. Untuk
+endpoint OpenAI-compatible lain (self-hosted, proxy, gateway perusahaan), pilih `openai`
+atau `openrouter` lalu isi `LLM_BASE_URL` sendiri. Yang **tidak** didukung: Azure OpenAI
+(butuh path deployment dan `api-version`), API native Gemini/Anthropic yang bukan
+chat-completions, dan header autentikasi selain `Authorization: Bearer`.
+
 | Variabel | Wajib saat LLM nyata | Keterangan |
 |---|---|---|
 | `LLM_PROVIDER` | ya | `mock` (default) \| `openai` \| `openrouter` \| `gemini` |
 | `LLM_API_KEY` | ya | kosong → kembali ke mock |
 | `LLM_MODEL` | ya | nama model provider |
-| `LLM_BASE_URL` | tidak | opsional; ada default per provider |
+| `LLM_BASE_URL` | tidak | opsional; default per provider; harus root API, tanpa query string |
 | `LLM_TIMEOUT_MS` | tidak | default `20000`, batas waktu triase |
 | `LLM_CHANNEL_TIMEOUT_MS` | tidak | default `60000`, batas waktu penyusunan artefak Notion/WhatsApp |
 | `LLM_SESSION_ID` | tidak | opsional; untuk OpenCode Go dibuat otomatis |
 
-Jika key atau model kosong, provider tidak dikenal, atau `LLM_BASE_URL` tidak valid,
-worker mencetak warning dan kembali ke mock — bukan gagal boot. Output provider tetap
-divalidasi Zod, satu kali repair, lalu fallback deterministik bila tetap tidak valid.
+Perilaku saat konfigurasi tidak lengkap atau salah:
+
+- `LLM_API_KEY` atau `LLM_MODEL` kosong → worker mencetak warning dan memakai mock;
+  stack tetap boot.
+- `LLM_PROVIDER` di luar daftar, `LLM_BASE_URL` bukan URL valid, atau `LLM_BASE_URL`
+  berisi query string → **boot gagal** dengan pesan `Invalid environment: …` (gagal cepat,
+  bukan diam-diam memakai provider salah).
+- `LLM_SESSION_ID` wajib UUID bila diisi.
+
+Output provider tetap divalidasi Zod, satu kali repair, lalu fallback deterministik bila
+tetap tidak valid.
 
 ### Persona per kanal (dua tahap LLM)
 
