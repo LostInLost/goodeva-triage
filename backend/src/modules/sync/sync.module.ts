@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock } from '../../common/clock';
+import { createChannelContentWriter } from '../integrations/channel-content.factory';
 import { MockNotionAdapter } from '../integrations/mock-notion.adapter';
 import { MockWhatsappAdapter } from '../integrations/mock-whatsapp.adapter';
 import { SYNC_ADAPTERS } from '../integrations/sync-adapter';
@@ -17,7 +18,21 @@ import { SYNC_POLICY, type SyncPolicy } from './sync.policy';
     Clock,
     {
       provide: SYNC_ADAPTERS,
-      useFactory: () => [new MockNotionAdapter(), new MockWhatsappAdapter()],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const content = createChannelContentWriter({
+          provider: config.get<string>('LLM_PROVIDER') ?? 'mock',
+          apiKey: config.get<string>('LLM_API_KEY'),
+          model: config.get<string>('LLM_MODEL'),
+          baseUrl: config.get<string>('LLM_BASE_URL'),
+          // Channel personas return longer text than the triage classifier, so they get
+          // their own (larger) deadline instead of the triage timeout.
+          timeoutMs: config.get<number>('LLM_CHANNEL_TIMEOUT_MS'),
+          sessionId: config.get<string>('LLM_SESSION_ID'),
+        });
+
+        return [new MockNotionAdapter(content), new MockWhatsappAdapter(content)];
+      },
     },
     {
       provide: SYNC_POLICY,

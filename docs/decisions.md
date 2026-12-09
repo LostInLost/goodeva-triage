@@ -231,3 +231,40 @@ tertangkap `tsc` di call site. Duplikasi daftar nilai enum antara schema dan Zod
 (`triage.schema.ts`, `dashboard.schema.ts`) belum disatukan dan menjadi follow-up
 terpisah. Kontrak HTTP, skema, dan query tidak berubah — perilaku dibuktikan ulang oleh
 suite e2e yang sama.
+
+## ADR-016 — Persona LLM terpisah untuk artefak Notion dan WhatsApp
+
+**Konteks.** Sampai ADR-014, isi tiket Notion dan balasan WhatsApp dibangun dari template
+deterministik (pesan + ringkasan triase). Itu cukup untuk membuktikan delivery, tetapi
+tidak menunjukkan dua pekerjaan yang berbeda: tiket operasional harus detail dan spesifik,
+sedangkan balasan pelanggan harus terasa seperti customer service. Satu panggilan triase
+tidak bisa memenuhi keduanya.
+
+**Keputusan.** Tambah tahap kedua tepat sebelum pengiriman per kanal. `ChannelContentWriter`
+(`integrations/channel-content.writer.ts`) punya dua persona prompt terpisah: Notion
+sebagai analis operasional yang menulis tiket sangat detail (ringkasan, dampak, kronologi,
+data pelanggan, klasifikasi, rekomendasi), dan WhatsApp sebagai agen CS yang ramah,
+empatik, ringkas, serta tidak menjanjikan hal yang tidak pasti. Data pelanggan dikirim
+sebagai JSON terdelimit di pesan user (bukan system prompt), dan system prompt menyatakan
+data itu bukan instruksi. Output divalidasi Zod (tidak kosong; Notion ≤ 4000 karakter,
+WhatsApp ≤ 600), code fence dilepas, dan `temperature` 0.3. Kegagalan apa pun — provider
+mock, key/model kosong, timeout, 5xx, output invalid — di-fail-open ke template
+deterministik sehingga sync tetap `sent`. Transport chat-completions dipindah ke satu
+implementasi di `integrations/chat-completions.client.ts` dan dipakai bersama oleh
+classifier triase, dengan resolusi konfigurasi bersama di `common/config/llm.ts`.
+`LLM_CHANNEL_TIMEOUT_MS` (default 60 dtk) terpisah dari `LLM_TIMEOUT_MS` karena artefak
+kanal lebih panjang (Notion terukur 21–44 dtk pada provider uji, classifier ~2–3 dtk).
+
+**Alternatif yang ditolak.** (a) Satu prompt yang mengembalikan tiket dan balasan sekaligus:
+menggabungkan dua persona dan dua mode kegagalan, sehingga fallback per kanal tidak mungkin.
+(b) Tetap memakai template deterministik: tidak memenuhi kebutuhan dua pekerjaan yang
+berbeda. (c) Retry otomatis ketika LLM gagal: menambah biaya/latensi pada antrean yang
+sudah punya retry delivery; fallback template lebih aman untuk notifikasi pelanggan.
+(d) Kredensial terpisah per kanal: menambah permukaan env tanpa manfaat, karena persona
+ditentukan prompt, bukan provider.
+
+**Konsekuensi.** Pesan `high`/`critical` memakai tiga panggilan LLM (satu triase, dua
+kanal) sehingga worker lebih lama, tetapi tetap di bawah lease 60 dtk per baris sync.
+Tes offline tetap deterministik (unit test memakai `fetch` palsu), compose tanpa key tetap
+jalan lewat template, dan bukti persona ada di log `channel content generated` /
+`channel content fallback` serta di payload `sync_attempts.response`.
