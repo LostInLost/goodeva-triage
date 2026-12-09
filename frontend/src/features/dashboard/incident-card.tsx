@@ -13,6 +13,16 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import {
+  CATEGORY_LABEL,
+  labelForFilterKind,
+  SENTIMENT_LABEL,
+  SOURCE_LABEL,
+  STATUS_LABEL,
+  SYNC_CHANNEL_LABEL,
+  SYNC_STATUS_LABEL,
+  URGENCY_LABEL,
+} from '@/lib/labels';
 import type {
   Incident,
   MessageStatus,
@@ -43,23 +53,13 @@ const URGENCY_STYLE: Record<TriageUrgency, { chip: string; border: string }> = {
   },
 };
 
-const SENTIMENT: Record<
-  TriageSentiment,
-  { label: string; icon: LucideIcon; style: string }
-> = {
-  positive: { label: 'positif', icon: Smile, style: 'bg-sent-positive-soft text-sent-positive-ink' },
-  neutral: { label: 'netral', icon: Meh, style: 'bg-sent-neutral-soft text-sent-neutral-ink' },
+const SENTIMENT: Record<TriageSentiment, { icon: LucideIcon; style: string }> = {
+  positive: { icon: Smile, style: 'bg-sent-positive-soft text-sent-positive-ink' },
+  neutral: { icon: Meh, style: 'bg-sent-neutral-soft text-sent-neutral-ink' },
   negative: {
-    label: 'negatif',
     icon: Frown,
     style: 'bg-sent-negative-soft text-sent-negative-ink',
   },
-};
-
-const SOURCE_LABEL: Record<string, string> = {
-  llm: 'AI',
-  fallback: 'fallback',
-  manual: 'manual',
 };
 
 const STATUS_STYLE: Record<MessageStatus, string> = {
@@ -141,16 +141,18 @@ export function IncidentCard({
             <h3 className="text-sm font-semibold">{incident.customer_name}</h3>
             {triage && (
               <Chip className={URGENCY_STYLE[triage.urgency].chip} dot>
-                {triage.urgency}
+                {URGENCY_LABEL[triage.urgency]}
               </Chip>
             )}
             {!triage && filter?.decision === 'skip' && (
               <Chip className="bg-cat-general-soft text-cat-general-ink">
-                difilter: {filter.kind ?? 'other'}
+                difilter: {labelForFilterKind(filter.kind)}
               </Chip>
             )}
             {incident.status !== 'triaged' && (
-              <Chip className={STATUS_STYLE[incident.status]}>{incident.status}</Chip>
+              <Chip className={STATUS_STYLE[incident.status]}>
+                {STATUS_LABEL[incident.status]}
+              </Chip>
             )}
           </div>
 
@@ -175,11 +177,13 @@ export function IncidentCard({
 
           {triage && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <Chip className={CATEGORY_STYLE[triage.category]}>{triage.category}</Chip>
+              <Chip className={CATEGORY_STYLE[triage.category]}>
+                {CATEGORY_LABEL[triage.category]}
+              </Chip>
               {sentiment && (
                 <Chip className={sentiment.style}>
                   <sentiment.icon className="size-3" aria-hidden />
-                  {sentiment.label}
+                  {SENTIMENT_LABEL[triage.sentiment]}
                 </Chip>
               )}
               <Chip className="bg-muted text-muted-foreground">
@@ -217,7 +221,7 @@ export function IncidentCard({
               >
                 {CATEGORIES.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {CATEGORY_LABEL[option]}
                   </option>
                 ))}
               </select>
@@ -267,11 +271,13 @@ export function IncidentCard({
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="flex items-center gap-1.5">
                           <Icon className="size-3.5 text-muted-foreground" aria-hidden />
-                          <span className="font-medium">{sync.channel}</span>
+                          <span className="font-medium">
+                            {SYNC_CHANNEL_LABEL[sync.channel]}
+                          </span>
                         </span>
                         <span className="flex items-center gap-1.5">
                           <Chip className={SYNC_STYLE[sync.status]} dot>
-                            {sync.status}
+                            {SYNC_STATUS_LABEL[sync.status]}
                           </Chip>
                           {canRetry && (
                             <Button
@@ -279,7 +285,7 @@ export function IncidentCard({
                               variant="outline"
                               className="h-7 border-urg-critical/30 px-2 text-urg-critical-ink hover:bg-urg-critical-soft"
                               disabled={retrying}
-                              aria-label={`Retry sync ${sync.channel}`}
+                              aria-label={`Retry sync ${SYNC_CHANNEL_LABEL[sync.channel]}`}
                               onClick={() => onRetry(incident.id, sync.channel)}
                             >
                               <RotateCcw className="size-3" aria-hidden />

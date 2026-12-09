@@ -3,6 +3,7 @@
 import { CheckCircle2, Clock3, Inbox, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { DashboardMetrics, TriageUrgency } from '@/lib/api/types';
+import { URGENCY_LABEL } from '@/lib/labels';
 
 interface MetricsStripProps {
   metrics?: DashboardMetrics;
@@ -19,10 +20,15 @@ interface Metric {
 }
 
 const URGENCY_ROWS: Array<{ key: TriageUrgency; label: string; dot: string; bar: string }> = [
-  { key: 'low', label: 'low', dot: 'bg-urg-low', bar: 'bg-urg-low' },
-  { key: 'medium', label: 'medium', dot: 'bg-urg-medium', bar: 'bg-urg-medium' },
-  { key: 'high', label: 'high', dot: 'bg-urg-high', bar: 'bg-urg-high' },
-  { key: 'critical', label: 'critical', dot: 'bg-urg-critical', bar: 'bg-urg-critical' },
+  { key: 'low', label: URGENCY_LABEL.low, dot: 'bg-urg-low', bar: 'bg-urg-low' },
+  { key: 'medium', label: URGENCY_LABEL.medium, dot: 'bg-urg-medium', bar: 'bg-urg-medium' },
+  { key: 'high', label: URGENCY_LABEL.high, dot: 'bg-urg-high', bar: 'bg-urg-high' },
+  {
+    key: 'critical',
+    label: URGENCY_LABEL.critical,
+    dot: 'bg-urg-critical',
+    bar: 'bg-urg-critical',
+  },
 ];
 
 export function MetricsStrip({ metrics, isLoading, isError }: MetricsStripProps) {

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CATEGORY_LABEL, STATUS_LABEL, URGENCY_LABEL } from '@/lib/labels';
 import type {
   MessageStatus,
   SyncChannel,
@@ -98,7 +99,7 @@ export function DashboardView() {
                 <option value="">Semua</option>
                 {CATEGORIES.map((value) => (
                   <option key={value} value={value}>
-                    {value}
+                    {CATEGORY_LABEL[value]}
                   </option>
                 ))}
               </select>
@@ -120,7 +121,7 @@ export function DashboardView() {
                 <option value="">Semua</option>
                 {URGENCIES.map((value) => (
                   <option key={value} value={value}>
-                    {value}
+                    {URGENCY_LABEL[value]}
                   </option>
                 ))}
               </select>
@@ -142,7 +143,7 @@ export function DashboardView() {
                 <option value="">Semua</option>
                 {STATUSES.map((value) => (
                   <option key={value} value={value}>
-                    {value}
+                    {STATUS_LABEL[value]}
                   </option>
                 ))}
               </select>

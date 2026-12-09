@@ -58,6 +58,10 @@ catatan di memory.
   tanpa `x-opencode-session`, jadi provider membuat UUID sesi otomatis untuk base URL
   `opencode.ai` (atau memakai `LLM_SESSION_ID`). Pesan uji tersimpan `source=llm`,
   ringkasan Indonesia, sync `high` terkirim, dan prompt injection tidak mengubah kontrak.
+- Mapping label UI terpusat di `frontend/src/lib/labels.ts` (kategori, urgensi, sentimen,
+  status, status/channel sync, jenis filter, sumber). Chip dan dropdown memakai label
+  Indonesia; nilai enum mentah tetap dipakai untuk query/API. 3 test Vitest memastikan
+  semua enum punya label dan tidak ada kategori mentah yang tampil.
 - Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
