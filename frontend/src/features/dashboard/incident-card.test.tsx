@@ -152,3 +152,30 @@ describe('IncidentCard category select', () => {
     expect(dialog.textContent).toContain(reply);
   });
 });
+
+describe('IncidentCard filter gate', () => {
+  it('shows the filter kind and the triage probability for a skipped message', () => {
+    render(
+      <IncidentCard
+        {...BASE_PROPS}
+        incident={buildIncident({
+          status: 'filtered',
+          filter: {
+            decision: 'skip',
+            kind: 'spam',
+            confidence: 0.12,
+            model: 'jev-1.14',
+            error: null,
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('difilter: Spam')).toBeInTheDocument();
+    expect(screen.getByText(/peluang perlu triase 12%/)).toBeInTheDocument();
+    expect(screen.getByText(/jev-1\.14/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pesan ini tidak dianalisis LLM karena difilter Jev/),
+    ).toBeInTheDocument();
+  });
+});

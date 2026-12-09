@@ -3,7 +3,11 @@ export type FilterKind = 'complaint' | 'question' | 'praise' | 'spam' | 'interna
 export interface FilterDecision {
   needsTriage: boolean;
   kind: FilterKind;
-  confidence: number;
+  /**
+   * The filter's probability that the message needs triage. It is persisted in
+   * `filter_results.confidence`, but it is not a confidence for `kind`.
+   */
+  needsTriageProbability: number;
   model: string;
   rawResponse: string;
   latencyMs: number;
@@ -15,4 +19,3 @@ export interface TriageFilter {
 }
 
 export const TRIAGE_FILTER = 'TRIAGE_FILTER';
-

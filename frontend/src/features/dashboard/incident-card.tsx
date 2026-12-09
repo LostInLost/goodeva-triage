@@ -173,7 +173,7 @@ export function IncidentCard({
               <>
                 <span aria-hidden>·</span>
                 <span>
-                  keyakinan filter {Math.round(filter.confidence * 100)}%
+                  peluang perlu triase {Math.round(filter.confidence * 100)}%
                   {filter.model ? ` (${filter.model})` : ''}
                 </span>
               </>

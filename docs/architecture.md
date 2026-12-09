@@ -26,7 +26,7 @@ Dashboard (web) ──/api/*───────┘                     └─�
 
 | Tabel | Fungsi | Kunci |
 |---|---|---|
-| `incoming_messages` | Pesan mentah yang diterima | `message_id` unik |
+| `incoming_messages` | Pesan mentah yang diterima; `filter_bypass` menandai triase manual | `message_id` unik |
 | `filter_results` | Keputusan filter pra-triase (Jev) per pesan | satu baris per pesan |
 | `triage_results` | Hasil triase terstruktur | satu baris per pesan |
 | `sync_attempts` | Antrean outbox per channel + artefak respons provider (`response`) | unik (`message_id`,`channel`), indeks klaim (`status`,`next_retry_at`) |
@@ -52,11 +52,15 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    Pesan baru `202`; `message_id` duplikat `200` tanpa baris kedua; payload invalid `422`.
 4. Worker klaim baris `received` dengan `FOR UPDATE SKIP LOCKED`, ubah ke `processing`.
    Jika `JEV_ENABLED=true`, filter Jev dipanggil lebih dulu dan hasilnya dicatat di
-   `filter_results`. Keputusan `skip` → status `filtered`, LLM tidak dipanggil. Filter
-   error/kosong → **fail-open**, pesan lanjut ke LLM. Setelah itu LLM dipanggil — mock
-   secara default, atau provider OpenAI-compatible sesuai `LLM_PROVIDER` — output
-   divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
-   status menjadi `triaged`. Kegagalan provider → fallback deterministik.
+   `filter_results`. Respons wajib memuat kedua jawaban (`needs_triage`, `message_kind`)
+   dan divalidasi Zod; respons cacat diperlakukan sebagai error. Pesan hanya di-skip bila
+   jenisnya bukan `complaint`/`question` **dan** Jev menyatakan tidak perlu triase;
+   selain itu diteruskan, termasuk saat kedua jawaban bertentangan. Keputusan `skip` →
+   status `filtered`, LLM tidak dipanggil. Filter error/kosong → **fail-open**, pesan
+   lanjut ke LLM. Setelah itu LLM dipanggil — mock secara default, atau provider
+   OpenAI-compatible sesuai `LLM_PROVIDER` — output divalidasi Zod, satu kali repair,
+   lalu `triage_results` disimpan dan status menjadi `triaged`. Kegagalan provider →
+   fallback deterministik.
    `updated_at` sekaligus menjadi lease: baris `processing` yang worker-nya berhenti
    dikembalikan ke `received` oleh sweep setelah 2× `TRIAGE_LEASE_MS`, dan hasil triase
    dari klaim yang sudah dirampas dibuang sehingga satu pesan hanya punya satu hasil.
@@ -79,8 +83,9 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    dan terkirim tiap sync plus durasi detik dan hitungan mundur retry, sehingga kartu
    insiden bisa menampilkan state sinkron dan dialog detail payload.
 8. Pesan `filtered` tetap tampil di dashboard dan bisa di-requeue lewat
-   `POST /api/dashboard/incidents/:id/triage` (dicatat di `audit_log`), lalu diproses
-   ulang oleh worker tanpa filter.
+   `POST /api/dashboard/incidents/:id/triage` (dicatat di `audit_log`). Requeue menulis
+   `filter_bypass = true`, sehingga worker memproses ulang pesan itu **tanpa filter** dan
+   keputusan `skip` yang tersimpan tidak menjebaknya lagi.
 
 ### Target (fase berikutnya)
 
@@ -99,6 +104,7 @@ sedangkan tipe nilai kolom diturunkan dari skema.
 | LLM provider dikonfigurasi tanpa key/model | warning saat boot, worker memakai mock |
 | Persona kanal timeout/invalid | artefak memakai template deterministik; sync tetap `sent` |
 | Filter Jev timeout/402/key kosong | fail-open: pesan langsung ke LLM, error dicatat di `filter_results` |
+| Respons Jev tidak lengkap atau di luar rentang | fail-open: pesan langsung ke LLM; payload mentah disimpan di kolom `error` |
 | Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |
 | Worker mati saat `sending` | lease `leased_at` kedaluwarsa → kembali `pending` |

@@ -9,15 +9,19 @@ import {
 import {
   TRIAGE_FILTER,
   type FilterDecision,
+  type FilterKind,
   type TriageFilter,
 } from '../src/modules/triage/filter/filter-provider';
 import { TriageService } from '../src/modules/triage/triage.service';
+import { DashboardService } from '../src/modules/dashboard/dashboard.service';
 import { TriageRepository } from '../src/database/repositories/triage.repository';
 import {
   getFilterResult,
   getMessage,
   getTriageResult,
+  insertFilteredMessage,
   insertIncomingMessage,
+  listAuditEntries,
   listSyncAttempts,
   migrateTestDatabase,
   testDatabaseUrl,
@@ -25,7 +29,6 @@ import {
 } from './helpers/test-database';
 
 type ScriptedResponse = { text: string } | { failure: true };
-type FilterMode = 'pass' | 'skip' | 'throw';
 
 class ScriptedProvider implements LlmProvider {
   readonly name = 'scripted';
@@ -56,28 +59,33 @@ class ScriptedProvider implements LlmProvider {
 class ScriptedFilter implements TriageFilter {
   readonly name = 'scripted-jev';
   calls = 0;
-  mode: FilterMode = 'pass';
+  kind: FilterKind = 'complaint';
+  needsTriage = true;
+  failing = false;
 
   reset(): void {
     this.calls = 0;
-    this.mode = 'pass';
+    this.kind = 'complaint';
+    this.needsTriage = true;
+    this.failing = false;
   }
 
   async review(): Promise<FilterDecision> {
     this.calls += 1;
 
-    if (this.mode === 'throw') {
+    if (this.failing) {
       throw new Error('jev timeout');
     }
 
-    const needsTriage = this.mode !== 'skip';
-
     return {
-      needsTriage,
-      kind: needsTriage ? 'complaint' : 'spam',
-      confidence: 0.92,
+      needsTriage: this.needsTriage,
+      kind: this.kind,
+      needsTriageProbability: this.needsTriage ? 0.92 : 0.03,
       model: 'scripted-jev',
-      rawResponse: JSON.stringify({ needs_triage: { noul: needsTriage ? 0.92 : 0.03 } }),
+      rawResponse: JSON.stringify({
+        needs_triage: { noul: this.needsTriage ? 0.92 : 0.03 },
+        message_kind: { choice: this.kind },
+      }),
       latencyMs: 4,
     };
   }
@@ -94,6 +102,7 @@ describe('triage pipeline', () => {
   let moduleRef: TestingModule;
   let triage: TriageService;
   let repository: TriageRepository;
+  let dashboard: DashboardService;
   const provider = new ScriptedProvider();
   const filter = new ScriptedFilter();
 
@@ -111,6 +120,7 @@ describe('triage pipeline', () => {
 
     triage = moduleRef.get(TriageService);
     repository = moduleRef.get(TriageRepository);
+    dashboard = moduleRef.get(DashboardService);
   });
 
   beforeEach(async () => {
@@ -207,11 +217,12 @@ describe('triage pipeline', () => {
     expect(await listSyncAttempts(id)).toHaveLength(0);
   });
 
-  it('skips the LLM when the filter rejects the message', async () => {
+  it('skips the LLM for spam when the filter and the probability agree', async () => {
     const { id } = await insertIncomingMessage({
       messageText: 'Promo menarik, klik link ini sekarang',
     });
-    filter.mode = 'skip';
+    filter.kind = 'spam';
+    filter.needsTriage = false;
 
     const processed = await triage.processNext();
 
@@ -223,24 +234,72 @@ describe('triage pipeline', () => {
       decision: 'skip',
       kind: 'spam',
       model: 'scripted-jev',
+      confidence: 0.03,
     });
   });
 
-  it('continues to the LLM when the filter passes the message', async () => {
-    const { id } = await insertIncomingMessage({});
-    filter.mode = 'pass';
+  it('triages a complaint even when the filter reports a low triage probability', async () => {
+    const { id } = await insertIncomingMessage({
+      messageText: 'Aplikasi force close terus, tolong perbaiki',
+    });
+    filter.kind = 'complaint';
+    filter.needsTriage = false;
     provider.queue({ text: JSON.stringify(validOutput) });
 
     await triage.processNext();
 
     expect((await getMessage(id))?.status).toBe('triaged');
     expect(provider.calls).toBe(1);
-    expect(await getFilterResult(id)).toMatchObject({ decision: 'triage' });
+    expect(await getFilterResult(id)).toMatchObject({
+      decision: 'triage',
+      kind: 'complaint',
+    });
+  });
+
+  it('escalates to triage when the filter marks spam but asks for triage', async () => {
+    const { id } = await insertIncomingMessage({
+      messageText: 'Promo paket baru, apakah cocok untuk usaha kecil?',
+    });
+    filter.kind = 'spam';
+    filter.needsTriage = true;
+    provider.queue({ text: JSON.stringify(validOutput) });
+
+    await triage.processNext();
+
+    expect((await getMessage(id))?.status).toBe('triaged');
+    expect(provider.calls).toBe(1);
+    expect(await getFilterResult(id)).toMatchObject({ decision: 'triage', kind: 'spam' });
+  });
+
+  it('triages without a filter when Jev is disabled', async () => {
+    const { AppModule } = await import('../src/app.module');
+    const disabledModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(LLM_PROVIDER)
+      .useValue(provider)
+      .overrideProvider(TRIAGE_FILTER)
+      .useValue(null)
+      .compile();
+
+    try {
+      const disabledTriage = disabledModule.get(TriageService);
+      const { id } = await insertIncomingMessage({
+        messageText: 'Promo menarik, klik link ini sekarang',
+      });
+      provider.queue({ text: JSON.stringify(validOutput) });
+
+      expect(await disabledTriage.processNext()).toBe(true);
+
+      expect((await getMessage(id))?.status).toBe('triaged');
+      expect(provider.calls).toBe(1);
+      expect(await getFilterResult(id)).toBeUndefined();
+    } finally {
+      await disabledModule.close();
+    }
   });
 
   it('fails open and triages when the filter errors', async () => {
     const { id } = await insertIncomingMessage({});
-    filter.mode = 'throw';
+    filter.failing = true;
     provider.queue({ text: JSON.stringify(validOutput) });
 
     await triage.processNext();
@@ -249,6 +308,26 @@ describe('triage pipeline', () => {
     expect(provider.calls).toBe(1);
     expect(await getFilterResult(id)).toMatchObject({ decision: 'triage' });
     expect((await getFilterResult(id))?.error).toContain('jev timeout');
+  });
+
+  it('bypasses the filter when a filtered message is requeued manually', async () => {
+    const { id } = await insertFilteredMessage({ kind: 'spam' });
+
+    await dashboard.requeueTriage(id);
+    filter.kind = 'spam';
+    filter.needsTriage = false;
+    provider.queue({ text: JSON.stringify(validOutput) });
+
+    expect(await triage.processNext()).toBe(true);
+
+    expect((await getMessage(id))?.status).toBe('triaged');
+    expect(provider.calls).toBe(1);
+    expect(filter.calls).toBe(0);
+    expect(await getTriageResult(id)).toMatchObject({ category: 'bug' });
+    expect((await getFilterResult(id))?.decision).toBe('skip');
+    expect((await listAuditEntries(id)).map((row) => row.action)).toContain(
+      'triage.requeue',
+    );
   });
 
   it('reclaims a message stuck in processing and triages it once', async () => {

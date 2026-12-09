@@ -3,7 +3,7 @@ import { asc, eq, lt } from 'drizzle-orm';
 import type { DbHandle } from '../client';
 import { DB } from '../database.module';
 import type { IncomingMessageRow } from './incoming-messages.repository';
-import { and, inArray } from 'drizzle-orm';
+import { and } from 'drizzle-orm';
 import {
   filterResults,
   incomingMessages,
@@ -182,20 +182,5 @@ export class TriageRepository {
       .returning({ id: incomingMessages.id });
 
     return result.length;
-  }
-
-  async requeueForTriage(messageRowId: string): Promise<boolean> {
-    const updated = await this.handle.db
-      .update(incomingMessages)
-      .set({ status: 'received', updatedAt: new Date() })
-      .where(
-        and(
-          eq(incomingMessages.id, messageRowId),
-          inArray(incomingMessages.status, ['filtered', 'failed']),
-        ),
-      )
-      .returning({ id: incomingMessages.id });
-
-    return updated.length > 0;
   }
 }

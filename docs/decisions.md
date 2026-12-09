@@ -300,3 +300,58 @@ ke skema env. Pekerjaan triase maksimum (filter 15 dtk + LLM 20 dtk + repair 20 
 tetap di bawah 2× lease. Pesan yang selalu membuat worker crash akan direclaim berulang
 dan terlihat sebagai log `warn`; pembatasan jumlah percobaan sengaja tidak ditambah karena
 memerlukan kolom baru.
+
+## ADR-018 — Gerbang filter Jev memakai dua sinyal
+
+**Konteks.** Jev sudah menjawab dua hal (`needs_triage` dan `message_kind`), tetapi gerbang
+hanya membaca probabilitas: `noul < 0.5` berarti `skip`. Akibatnya keluhan nyata dengan
+probabilitas rendah dibuang ke `filtered`, sementara spam dengan probabilitas tinggi tetap
+dikirim ke LLM. Label jenis pesan sudah tersedia dan tersimpan, tetapi tidak pernah
+mempengaruhi keputusan.
+
+**Keputusan.** Pesan hanya di-skip bila **kedua sinyal sepakat**: `kind` bukan `complaint`
+atau `question` **dan** `needsTriage = false`. `kind` lain (`spam`, `praise`, `internal`,
+`other`) boleh di-skip hanya saat probabilitas juga rendah; bila keduanya bertentangan,
+pesan diteruskan ke LLM. Aturannya ditulis sebagai fungsi murni `gateDecision()` supaya
+bisa diuji tabel. Respons Jev divalidasi Zod: kedua jawaban wajib ada, `noul` harus angka
+0–1, dan payload yang tidak lengkap menjadi error yang memicu fail-open, bukan `skip`
+diam-diam.
+
+**Alternatif yang ditolak.** (a) `kind` dominan — skip semua `spam` berapa pun
+probabilitasnya: menambah false-negative dan menghapus satu-satunya sinyal kedua.
+(b) Menambahkan pertanyaan urgensi ke Jev: urgensi bukan sumbu yang sama dengan jenis
+pesan, butuh kalibrasi skala, dan kategori/sentimen tetap harus berasal dari LLM sehingga
+urgensi Jev tidak bisa menggantikan triase. (c) Dua threshold terpisah per jenis: sulit
+dijelaskan di review dan tidak punya dasar data.
+
+**Konsekuensi.** Himpunan pesan yang di-skip adalah subset dari aturan lama, sehingga
+perubahan ini tidak mungkin menambah false-negative; konsekuensinya panggilan LLM sedikit
+naik. Tidak ada perubahan skema maupun kontrak HTTP. Kolom `filter_results.confidence`
+tetap menyimpan probabilitas `needs_triage` (bukan keyakinan label), dan UI kini
+menampilkannya sebagai "peluang perlu triase". Akurasi `kind` tidak diklaim terukur;
+korpus di `backend/test/fixtures/filter-corpus.ts` hanya mengunci regresi logika kita.
+
+## ADR-019 — Requeue manual mem-bypass filter lewat `filter_bypass`
+
+**Konteks.** Tombol "Triase manual" menulis status kembali ke `received`, tetapi worker
+menjalankan filter lagi. Karena `saveFilterResult` memakai keputusan pertama yang menang,
+keputusan `skip` yang tersimpan dikembalikan, status tidak pernah diubah, dan pesan
+tertinggal di `processing` sampai sweep me-reclaim-nya — lalu berulang. Pesan yang
+di-requeue operator tidak pernah sampai ke LLM, bertentangan dengan alur yang
+didokumentasikan.
+
+**Keputusan.** Tambah kolom `incoming_messages.filter_bypass` (boolean, default `false`).
+Requeue manual menulis `filter_bypass = true` dan worker melewati filter untuk pesan itu,
+lalu men-triase seperti biasa. Query requeue juga dibatasi pada status `filtered`/`failed`
+agar dua klik beruntun tidak saling menimpa.
+
+**Alternatif yang ditolak.** (a) Menghapus baris `filter_results` saat requeue: filter
+akan dijalankan lagi dan bisa men-skip ulang pesan yang sama, sehingga tombolnya tidak
+pernah men-triase. (b) Menyimpulkan "processing + baris skip berarti requeue": invarian
+tersembunyi yang rapuh. (c) Mengubah `decision` tersimpan menjadi `triage`: menulis ulang
+jejak audit.
+
+**Konsekuensi.** Satu migration (`0004_filter_bypass`) dan satu kolom baru; kontrak HTTP
+tidak berubah. Flag bersifat satu arah dan hanya dibaca saat worker memproses pesan, jadi
+pesan yang sudah `triaged` tidak terpengaruh. Requeue pesan `failed` juga melewati filter,
+yang sesuai maksud operator dan menghindari panggilan Jev berulang.

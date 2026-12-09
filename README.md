@@ -131,9 +131,21 @@ docker compose logs worker | grep "channel content"
 
 `JEV_ENABLED=false` adalah default: semua pesan langsung ke LLM. Set
 `JEV_ENABLED=true` + `JEV_API_KEY` untuk memakai Jev sebagai *gatekeeper* murah sebelum
-LLM. Jika Jev mati, timeout, atau key kosong, sistem **fail-open**: pesan tetap dianalisis
-LLM. Pesan yang difilter berstatus `filtered`, tetap terlihat di dashboard, dan bisa
-dikembalikan ke antrean lewat tombol **Triase manual**.
+LLM.
+
+Jev menjawab dua hal: apakah pesan perlu ditangani, dan jenis pesannya (`complaint`,
+`question`, `praise`, `spam`, `internal`, `other`). Pesan hanya di-skip bila **kedua
+sinyal sepakat**: jenisnya bukan keluhan/pertanyaan **dan** Jev menilai pesan itu tidak
+perlu triase. Keluhan dan pertanyaan selalu diteruskan ke LLM, berapa pun probabilitasnya,
+dan bila kedua jawaban bertentangan pesan juga diteruskan. Aturan ini membuat himpunan
+pesan yang di-skip selalu lebih kecil daripada gate lama yang hanya melihat probabilitas,
+sehingga false-negative pada keluhan tidak bertambah.
+
+Jika Jev mati, timeout, mengembalikan respons yang tidak lengkap, atau key kosong, sistem
+**fail-open**: pesan tetap dianalisis LLM dan penyebabnya dicatat di `filter_results`
+(`model`, `raw_response`, `error`). Pesan yang difilter berstatus `filtered`, tetap
+terlihat di dashboard, dan tombol **Triase manual** mengembalikannya ke antrean dengan
+melewati filter (dicatat di `audit_log`).
 
 ### Sinkronisasi Notion & WhatsApp (mock)
 

@@ -212,7 +212,9 @@ describe('dashboard API', () => {
       .post(`/api/dashboard/incidents/${id}/triage`)
       .expect(200);
 
-    expect((await getMessage(id))?.status).toBe('received');
+    const requeued = await getMessage(id);
+    expect(requeued?.status).toBe('received');
+    expect(requeued?.filterBypass).toBe(true);
 
     await request(app.getHttpServer())
       .post(`/api/dashboard/incidents/${id}/triage`)
