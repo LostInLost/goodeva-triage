@@ -326,8 +326,11 @@ Data model baseline: `incoming_messages` (`filter_bypass` marks a manual retriag
 - Never commit `.env`, `node_modules`, `.next`, `dist`, `pgdata`, or the working files
   under `.harness/` (`.harness/tmp/`). `.harness/memory/` is committed on purpose so the
   AI trail is auditable; it must never contain secrets, tokens, or real customer data.
-- Remote is GitHub. Use a branch and a pull request for anything beyond a trivial fix;
-  `main` stays green.
+- Remote is GitHub and the repository is **public**: every committed file is world
+  readable, so never let a secret, token, or real customer data reach a commit.
+- `main` is protected on GitHub: a pull request is required, force-pushes and branch
+  deletion are blocked, and administrators are bound by the same rules. Direct pushes
+  fail, so every change goes branch → PR → merge; `main` stays green.
 - Never force-push a branch that has been reviewed.
 
 ---
