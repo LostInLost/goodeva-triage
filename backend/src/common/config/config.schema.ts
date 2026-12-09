@@ -10,7 +10,15 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   LLM_PROVIDER: z.enum(['mock', 'openai', 'openrouter', 'gemini']).default('mock'),
   LLM_API_KEY: z.string().optional(),
-  LLM_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  LLM_BASE_URL: z.preprocess(
+    emptyToUndefined,
+    z
+      .url()
+      .refine((value) => !/[?#]/.test(value), {
+        message: 'must not contain a query string or fragment',
+      })
+      .optional(),
+  ),
   LLM_MODEL: z.string().optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   LLM_CHANNEL_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),

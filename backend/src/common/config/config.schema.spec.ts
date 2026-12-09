@@ -30,4 +30,15 @@ describe('envSchema', () => {
 
     expect(result.success).toBe(false);
   });
+
+  it('rejects an LLM base URL with a query string', () => {
+    const result = envSchema.safeParse({
+      DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/triage',
+      LLM_PROVIDER: 'openai',
+      LLM_BASE_URL: 'https://llm.test/v1?api-version=2024-01-01',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['LLM_BASE_URL']);
+  });
 });

@@ -19,6 +19,30 @@ export interface ChatCompletion {
   latencyMs: number;
 }
 
+/**
+ * Normalises an OpenAI-compatible API root into the base the client can append
+ * `/chat/completions` to. Pasting the full endpoint is a common mistake, so the
+ * suffix is stripped instead of producing a doubled path. A query string is
+ * rejected: it usually carries provider-specific authentication (e.g. Azure
+ * `api-version`) that this client cannot honour.
+ */
+export function normalizeLlmBaseUrl(baseUrl: string): string {
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+
+  if (trimmed.length === 0) {
+    throw new Error('LLM_BASE_URL is empty');
+  }
+
+  if (/[?#]/.test(trimmed)) {
+    throw new Error(
+      'LLM_BASE_URL must not contain a query string or fragment; use the API root only',
+    );
+  }
+
+  const suffix = '/chat/completions';
+  return trimmed.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed;
+}
+
 interface ChatCompletionBody {
   model?: string;
   choices?: Array<{ message?: { content?: string } }>;
@@ -36,7 +60,7 @@ export class ChatCompletionsClient {
 
   constructor(private readonly settings: ChatCompletionsSettings) {
     this.name = settings.providerName;
-    this.baseUrl = settings.baseUrl.replace(/\/$/, '');
+    this.baseUrl = normalizeLlmBaseUrl(settings.baseUrl);
     this.sessionId = settings.sessionId;
     this.fetchImpl = settings.fetchImpl ?? fetch;
   }
