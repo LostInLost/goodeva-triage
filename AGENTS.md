@@ -163,7 +163,7 @@ table in the same commit.
 | Backend typecheck | `docker compose --profile test run --rm --build api-test bun run typecheck` |
 | Backend build | `docker compose --profile test run --rm --build api-test bun run build` |
 | Apply migrations | `docker compose exec api bun dist/database/migrate.js` |
-| New migration | `docker compose --profile test run --rm api-test bunx drizzle-kit generate --name <name>` |
+| New migration | `cd backend && bun node_modules/drizzle-kit/bin.cjs generate --name <name>` (host Bun) |
 | Seed demo data | `docker compose exec api bun dist/database/seed.js` |
 | Frontend install | `cd frontend && bun install --frozen-lockfile` |
 | Frontend dev server | `cd frontend && bun run dev` |
@@ -186,6 +186,9 @@ Notes:
   `bun run build` must stay a `tsc` build.
 - `bun test tests/` is a black-box check that talks HTTP to the compose stack and must
   not boot its own server.
+- Generate migrations on the host with the pinned CLI inside `node_modules`; `bunx`
+  can fetch a mismatched `drizzle-kit`, and the runtime/test image has no bind mount,
+  so a file generated inside a container would be lost.
 - After a schema change, verify `down -v` then `up --build`, not an incremented volume.
 
 ### MCP tooling (development only)
