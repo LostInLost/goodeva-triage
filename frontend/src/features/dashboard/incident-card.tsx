@@ -32,8 +32,9 @@ import type {
   TriageSentiment,
   TriageUrgency,
 } from '@/lib/api/types';
-import { describeSyncDelivery } from '@/lib/sync-delivery';
+import { describeSyncDelivery, describeSyncTiming } from '@/lib/sync-delivery';
 import { Chip } from './chip';
+import { SyncDetailDialog } from './sync-detail-dialog';
 
 const CATEGORIES: TriageCategory[] = ['bug', 'billing', 'feature_request', 'general_inquiry'];
 
@@ -119,7 +120,10 @@ export function IncidentCard({
   // the message is still `received`. Keep a local draft for the operator's edit instead of
   // copying the first (empty) server value into state, so the select follows triage.
   const [draftCategory, setDraftCategory] = useState<TriageCategory | null>(null);
+  const [detailChannel, setDetailChannel] = useState<SyncChannel | null>(null);
   const category: TriageCategory = draftCategory ?? triage?.category ?? 'general_inquiry';
+  const detailSync =
+    incident.syncs.find((sync) => sync.channel === detailChannel) ?? null;
 
   const sentiment = triage ? SENTIMENT[triage.sentiment] : null;
   const categoryChanged = Boolean(triage) && category !== triage?.category;
@@ -269,6 +273,8 @@ export function IncidentCard({
                   const Icon = CHANNEL_ICON[sync.channel];
                   const canRetry = sync.status === 'failed' || sync.status === 'dead';
                   const delivery = describeSyncDelivery(sync);
+                  const timing = describeSyncTiming(sync);
+                  const channelLabel = SYNC_CHANNEL_LABEL[sync.channel];
 
                   return (
                     <div key={sync.channel} className="space-y-0.5">
@@ -298,14 +304,25 @@ export function IncidentCard({
                           )}
                         </span>
                       </div>
-                      {(sync.attempts > 1 || sync.last_error) && (
-                        <p className="pl-5 text-[11px] text-muted-foreground">
-                          {sync.attempts > 1 && <>percobaan {sync.attempts}. </>}
-                          {sync.last_error && (
+                      <p className="pl-5 text-[11px] text-muted-foreground">
+                        {timing}
+                        {sync.attempts > 1 && <> · percobaan {sync.attempts}</>}
+                        {sync.last_error && (
+                          <>
+                            {' · '}
                             <span className="text-urg-critical-ink">{sync.last_error}</span>
-                          )}
-                        </p>
-                      )}
+                          </>
+                        )}
+                        {' · '}
+                        <button
+                          type="button"
+                          className="rounded font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          aria-label={`Lihat detail ${channelLabel}`}
+                          onClick={() => setDetailChannel(sync.channel)}
+                        >
+                          Detail
+                        </button>
+                      </p>
                       {delivery && (
                         <p className="pl-5 text-[11px] text-muted-foreground">
                           <span className="font-medium">{delivery.label}</span>
@@ -323,6 +340,18 @@ export function IncidentCard({
           )}
         </aside>
       </div>
+
+      {detailSync && (
+        <SyncDetailDialog
+          sync={detailSync}
+          open={detailChannel !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDetailChannel(null);
+            }
+          }}
+        />
+      )}
     </article>
   );
 }

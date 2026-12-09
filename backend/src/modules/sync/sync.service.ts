@@ -52,7 +52,9 @@ export class SyncService {
         throw new Error(`no adapter configured for channel ${claimed.channel}`);
       }
 
+      const startedAt = Date.now();
       const result = await adapter.send(context);
+      const durationMs = Date.now() - startedAt;
       await this.repository.markSent(claimed.id, {
         externalId: result.externalId,
         response: result.response,
@@ -62,7 +64,7 @@ export class SyncService {
       const recipient =
         claimed.channel === 'whatsapp' ? ` to=${maskPhone(context.senderPhone)}` : '';
       this.logger.log(
-        `sync sent channel=${claimed.channel} message_id=${context.messageId} external_id=${result.externalId}${recipient}`,
+        `sync sent channel=${claimed.channel} message_id=${context.messageId} external_id=${result.externalId} duration_ms=${durationMs}${recipient}`,
       );
     } catch (error) {
       const lastError = (error as Error).message;

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Incident } from '@/lib/api/types';
+import type { Incident, IncidentSync } from '@/lib/api/types';
 import { IncidentCard } from './incident-card';
 
 const BASE_PROPS = {
@@ -32,6 +32,22 @@ function buildIncident(overrides: Partial<Incident> = {}): Incident {
     triage: null,
     filter: null,
     syncs: [],
+    ...overrides,
+  };
+}
+
+function buildSync(overrides: Partial<IncidentSync> = {}): IncidentSync {
+  return {
+    channel: 'notion',
+    status: 'sent',
+    attempts: 1,
+    last_error: null,
+    external_id: 'notion-page-1',
+    response: { title: '[HIGH] bug — Rina Hakim', body: 'Isi tiket', url: 'https://notion.invalid/1' },
+    enqueued_at: '2026-12-09T10:00:00.000Z',
+    sent_at: '2026-12-09T10:00:03.000Z',
+    elapsed_seconds: 3,
+    retry_in_seconds: null,
     ...overrides,
   };
 }
@@ -74,5 +90,65 @@ describe('IncidentCard category select', () => {
 
     expect(screen.getByLabelText('Kategori')).toHaveValue('billing');
     expect(onOverride).toHaveBeenCalledWith('row-1', 'billing');
+  });
+
+  it('shows the sync delay and a detail dialog with the full Notion payload', async () => {
+    const body = 'Keluhan lengkap pelanggan.\n\nRingkasan triase: fitur laporan error';
+
+    render(
+      <IncidentCard
+        {...BASE_PROPS}
+        incident={buildIncident({
+          status: 'triaged',
+          triage: TRIAGE,
+          syncs: [
+            buildSync({
+              response: { title: '[HIGH] bug — Rina Hakim', body, url: 'https://notion.invalid/1' },
+            }),
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/Selesai dalam 3 dtk/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail Notion' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Detail sinkronisasi Notion');
+    expect(dialog.textContent).toContain('Selesai dalam 3 dtk');
+    expect(dialog.textContent).toContain('[HIGH] bug — Rina Hakim');
+    expect(dialog.textContent).toContain(body);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tutup detail' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows the WhatsApp recipient and full reply in the detail dialog', async () => {
+    const reply = 'Halo Rina Hakim, laporan Anda dengan prioritas tinggi sudah kami terima.';
+
+    render(
+      <IncidentCard
+        {...BASE_PROPS}
+        incident={buildIncident({
+          status: 'triaged',
+          triage: TRIAGE,
+          syncs: [
+            buildSync({
+              channel: 'whatsapp',
+              external_id: 'wa-message-1',
+              response: { to: '+6281******890', text: reply },
+            }),
+          ],
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail WhatsApp' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('+6281******890');
+    expect(dialog.textContent).toContain(reply);
   });
 });

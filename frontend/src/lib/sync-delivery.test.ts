@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IncidentSync } from './api/types';
-import { describeSyncDelivery } from './sync-delivery';
+import { describeSyncDelivery, describeSyncTiming } from './sync-delivery';
 
 function sync(overrides: Partial<IncidentSync>): IncidentSync {
   return {
@@ -10,6 +10,10 @@ function sync(overrides: Partial<IncidentSync>): IncidentSync {
     last_error: null,
     external_id: 'notion-page-MSG-1',
     response: null,
+    enqueued_at: '2026-12-09T10:00:00.000Z',
+    sent_at: '2026-12-09T10:00:03.000Z',
+    elapsed_seconds: 3,
+    retry_in_seconds: null,
     ...overrides,
   };
 }
@@ -46,5 +50,33 @@ describe('describeSyncDelivery', () => {
     expect(
       describeSyncDelivery(sync({ channel: 'whatsapp', response: { text: 'Halo' } })),
     ).toBeNull();
+  });
+});
+
+describe('describeSyncTiming', () => {
+  it('reports how long a delivered sync took', () => {
+    expect(describeSyncTiming(sync({ elapsed_seconds: 3 }))).toBe('Selesai dalam 3 dtk');
+  });
+
+  it('reports less than a second instead of zero', () => {
+    expect(describeSyncTiming(sync({ elapsed_seconds: 0 }))).toBe(
+      'Selesai dalam kurang dari 1 dtk',
+    );
+  });
+
+  it('counts down to the next retry for a failed sync', () => {
+    expect(
+      describeSyncTiming(sync({ status: 'failed', retry_in_seconds: 12 })),
+    ).toBe('Gagal, coba lagi dalam 12 dtk');
+  });
+
+  it('describes pending, sending, and dead states', () => {
+    expect(describeSyncTiming(sync({ status: 'pending', elapsed_seconds: 7 }))).toBe(
+      'Menunggu 7 dtk',
+    );
+    expect(describeSyncTiming(sync({ status: 'sending' }))).toBe('Sedang mengirim…');
+    expect(describeSyncTiming(sync({ status: 'dead' }))).toBe(
+      'Gagal permanen, menunggu retry manual',
+    );
   });
 });

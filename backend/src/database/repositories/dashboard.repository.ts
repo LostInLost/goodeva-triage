@@ -50,6 +50,9 @@ export interface SyncRow {
   lastError: string | null;
   externalId: string | null;
   response: Record<string, unknown> | null;
+  createdAt: Date;
+  updatedAt: Date;
+  nextRetryAt: Date;
 }
 
 @Injectable()
@@ -142,6 +145,9 @@ export class DashboardRepository {
         lastError: syncAttempts.lastError,
         externalId: syncAttempts.externalId,
         response: syncAttempts.response,
+        createdAt: syncAttempts.createdAt,
+        updatedAt: syncAttempts.updatedAt,
+        nextRetryAt: syncAttempts.nextRetryAt,
       })
       .from(syncAttempts)
       .where(inArray(syncAttempts.messageId, messageRowIds));

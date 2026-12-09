@@ -3,6 +3,7 @@ import { Clock } from '../../common/clock';
 import { DashboardRepository } from '../../database/repositories/dashboard.repository';
 import type { IncidentQuery } from './dashboard.schema';
 import type { TriageCategory } from '../triage/triage.schema';
+import { syncTiming } from './sync-timing';
 
 @Injectable()
 export class DashboardService {
@@ -37,6 +38,7 @@ export class DashboardService {
   async feed(query: IncidentQuery) {
     const { rows, total } = await this.repository.feed(query);
     const syncs = await this.repository.syncsFor(rows.map((row) => row.id));
+    const now = this.clock.now();
 
     return {
       items: rows.map((row) => ({
@@ -66,14 +68,22 @@ export class DashboardService {
           : null,
         syncs: syncs
           .filter((sync) => sync.messageId === row.id)
-          .map((sync) => ({
-            channel: sync.channel,
-            status: sync.status,
-            attempts: sync.attempts,
-            last_error: sync.lastError,
-            external_id: sync.externalId,
-            response: sync.response,
-          })),
+          .map((sync) => {
+            const timing = syncTiming(sync, now);
+
+            return {
+              channel: sync.channel,
+              status: sync.status,
+              attempts: sync.attempts,
+              last_error: sync.lastError,
+              external_id: sync.externalId,
+              response: sync.response,
+              enqueued_at: timing.enqueuedAt,
+              sent_at: timing.sentAt,
+              elapsed_seconds: timing.elapsedSeconds,
+              retry_in_seconds: timing.retryInSeconds,
+            };
+          }),
       })),
       total,
       limit: query.limit,

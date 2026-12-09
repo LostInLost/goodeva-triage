@@ -64,12 +64,14 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    set `sending` + `leased_at`, panggil adapter. Adapter mock membangun artefak
    deterministik: tiket Notion (judul, isi, URL mock) dan balasan WhatsApp (nomor
    pengirim tersamarkan, teks balasan). Sukses → `sent` + `external_id` + `response`
-   (artefak tadi) dan satu log per kanal; gagal → `failed` + backoff, atau `dead` setelah
-   `SYNC_MAX_ATTEMPTS`. Baris `sending` yang lease-nya kedaluwarsa dikembalikan ke
-   `pending` oleh sweep.
+   (artefak tadi) dan satu log per kanal berisi `duration_ms`; gagal → `failed` + backoff,
+   atau `dead` setelah `SYNC_MAX_ATTEMPTS`. Baris `sending` yang lease-nya kedaluwarsa
+   dikembalikan ke `pending` oleh sweep.
 7. Dashboard membaca metrics + feed (join pesan, triase, sync), mengubah kategori
    (mencatat `audit_log`), dan me-retry sync `failed`/`dead` menjadi `pending`
-   (menolak dengan `409` bila status tidak bisa di-retry).
+   (menolak dengan `409` bila status tidak bisa di-retry). Feed mengembalikan waktu antre
+   dan terkirim tiap sync plus durasi detik dan hitungan mundur retry, sehingga kartu
+   insiden bisa menampilkan state sinkron dan dialog detail payload.
 8. Pesan `filtered` tetap tampil di dashboard dan bisa di-requeue lewat
    `POST /api/dashboard/incidents/:id/triage` (dicatat di `audit_log`), lalu diproses
    ulang oleh worker tanpa filter.

@@ -29,6 +29,10 @@ export interface IncidentSync {
   last_error: string | null;
   external_id: string | null;
   response: Record<string, unknown> | null;
+  enqueued_at: string;
+  sent_at: string | null;
+  elapsed_seconds: number;
+  retry_in_seconds: number | null;
 }
 
 export interface IncidentFilter {
