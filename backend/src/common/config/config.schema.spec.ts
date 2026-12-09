@@ -8,6 +8,7 @@ describe('envSchema', () => {
     });
 
     expect(parsed.LLM_PROVIDER).toBe('mock');
+    expect(parsed.LLM_CHANNEL_TIMEOUT_MS).toBe(60_000);
     expect(parsed.JEV_ENABLED).toBe(false);
     expect(parsed.JEV_MODEL).toBe('jev-1.14');
     expect(parsed.PORT).toBe(3000);

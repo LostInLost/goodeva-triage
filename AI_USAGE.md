@@ -22,6 +22,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "tolong cek drizzle boundary, harusnya di impor ke repository bukan di module" | Audit + pemindahan repository ke `database/repositories/` + pagar ESLint (ADR-015) |
 | "select kategorinya selalu tidak memilih sesuai dengan kategori yang diberikan setelah triase… select malah pilih umum bukan bug" | Perbaikan sinkronisasi state kartu insiden + test regresi komponen |
 | "Bisa tambahkan state sinkron ke notion dan whatsapp gak? … tambahkan dialog detail agar bisa baca full data yang dikirim notion ataupun whatsapp" | Durasi sync per kanal + dialog payload lengkap |
+| "Untuk notion dan whatsapp tolong bisa panggil LLM lagi untuk mengatur persona masing-masing tugas. Notion identik spesifik/detail sekali, untuk Whatsapp berperilaku seperti CS" | Dua tahap LLM dengan persona per kanal + fallback template (ADR-016) |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -89,6 +90,16 @@ catatan di memory.
   lengkap (tiket Notion / balasan WhatsApp) plus JSON mentah. Dialog memakai primitive
   `Dialog` dari paket `radix-ui` yang sudah terpasang, jadi tidak ada dependency baru.
   Log worker menambahkan `duration_ms` per pengiriman.
+- Persona per kanal (ADR-016): `ChannelContentWriter` memanggil LLM dengan dua system
+  prompt terpisah — Notion sebagai analis operasional (tiket terstruktur: ringkasan,
+  dampak, kronologi, data pelanggan, klasifikasi, rekomendasi) dan WhatsApp sebagai agen
+  CS (ramah, empatik, tidak menjanjikan hal tidak pasti). Output divalidasi Zod, code fence
+  dilepas, dan kegagalan apa pun jatuh ke template deterministik tanpa menggagalkan sync.
+  Transport chat-completions disatukan di `integrations/chat-completions.client.ts` dan
+  dipakai juga oleh classifier triase; resolusi env bersama di `common/config/llm.ts`.
+  Env baru `LLM_CHANNEL_TIMEOUT_MS` (default 60 dtk). Test baru: `channel-content.spec.ts`
+  (persona, output ber-fence, output invalid, galat provider, fallback deterministik) dan
+  `llm.spec.ts`.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
@@ -104,6 +115,7 @@ catatan di memory.
 | Notion/WhatsApp "terkirim" tanpa bukti tiket/balasan | adapter mock hanya mengembalikan string id; `senderPhone` diabaikan; worker tidak mencetak log | adapter membangun artefak deterministik + `sync_attempts.response` + log terstruktur + tampilan dashboard (ADR-014) | DB, API, log, dan DOM diperiksa untuk pesan high dan low |
 | Tiga repository Drizzle hidup di `src/modules/*/` dan mengimpor `drizzle-orm` + `database/schema` | repository dibuat di dekat service-nya saat fase dashboard/sync/triase, tanpa penegak aturan layout; pemindahan apa adanya akan membalik arah dependensi | pindah ke `src/database/repositories/`, tipe enum turunan skema, bentuk input dideklarasikan repository, aturan ESLint `no-restricted-imports` (ADR-015) | tsc + lint 0 dengan uji negatif `eslint --stdin` pada `src/modules/probe.ts`; Docker: 73 test lulus, typecheck + lint container 0 |
 | Setelah triase, select kategori tetap "Umum" dan tombol "Simpan kategori" muncul padahal operator tidak mengubah apa pun | `useState(triage?.category ?? 'general_inquiry')` hanya menyalin nilai saat mount; kartu sudah mount ketika pesan masih `received` (`triage = null`), jadi hasil triase yang datang lewat refetch tidak pernah masuk ke state | ganti state salinan dengan draft operator: `draftCategory` + `category = draft ?? triage?.category ?? 'general_inquiry'`; tambah test regresi komponen | test komponen gagal pada kode lama dan lulus pada kode baru; live browser: kartu mount untriaged → 14 dtk kemudian select "Bug", tanpa tombol Simpan, "Kategori sesuai."; 18 test Vitest + typecheck + lint hijau |
+| Persona Notion selalu jatuh ke template saat LLM nyata dipakai | tahap penyusunan kanal memakai `LLM_TIMEOUT_MS` (20 dtk) milik classifier, sedangkan tiket detail butuh 21–44 dtk pada provider uji | env terpisah `LLM_CHANNEL_TIMEOUT_MS` (default 60 dtk) untuk tahap kanal | probe langsung mengukur 21,5 dtk; setelah perubahan log `channel content generated channel=notion source=llm latency_ms=34532 chars=1474` dan `sync sent … duration_ms=34534` |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.

@@ -93,6 +93,7 @@ LLM_API_KEY=...
 LLM_MODEL=gpt-4.1-mini
 LLM_BASE_URL=              # opsional; ada default per provider
 LLM_TIMEOUT_MS=20000
+LLM_CHANNEL_TIMEOUT_MS=60000  # batas waktu khusus penyusunan artefak Notion/WhatsApp
 LLM_SESSION_ID=            # opsional; untuk OpenCode Go dibuat otomatis
 ```
 
@@ -104,6 +105,27 @@ Jika key atau model kosong, provider tidak dikenal, atau `LLM_BASE_URL` tidak va
 worker mencetak warning dan kembali ke mock — bukan gagal boot. Output provider tetap
 divalidasi Zod, satu kali repair, lalu fallback deterministik bila tetap tidak valid.
 
+### Persona per kanal (dua tahap LLM)
+
+Saat LLM dikonfigurasi, setiap pesan `high`/`critical` memakai dua tahap:
+
+1. **Triase** — satu panggilan LLM (classifier) yang sudah ada.
+2. **Penyusunan artefak per kanal** — dua panggilan LLM terpisah dengan persona masing-masing:
+   - **Notion**: analis operasional yang menulis tiket sangat spesifik dan detail
+     (ringkasan masalah, dampak, kronologi, data pelanggan, klasifikasi, rekomendasi).
+   - **WhatsApp**: agen customer service yang ramah dan empatik, ringkas, tidak menjanjikan
+     hal yang tidak pasti, dan tidak meminta data sensitif.
+
+Keduanya hanya boleh memakai fakta dari data insiden; teks pelanggan dikirim sebagai data
+terdelimit sehingga tidak bisa mengubah instruksi. Output divalidasi Zod (isi tidak kosong,
+Notion ≤ 4000 karakter, WhatsApp ≤ 600 karakter). Jika LLM mati, timeout, atau output tidak
+valid, artifact jatuh ke template deterministik dan sync **tetap terkirim** — aturan
+`docker compose up` tanpa key tetap jalan. Bukti ada di log worker:
+
+```bash
+docker compose logs worker | grep "channel content"
+```
+
 ### Filter Jev (opsional)
 
 `JEV_ENABLED=false` adalah default: semua pesan langsung ke LLM. Set
@@ -114,14 +136,15 @@ dikembalikan ke antrean lewat tombol **Triase manual**.
 
 ### Sinkronisasi Notion & WhatsApp (mock)
 
-Adapter integrasi selalu mock pada fase ini: tanpa saklar mode, tanpa key, dan tanpa
-panggilan jaringan. Saat triase menghasilkan urgency `high` atau `critical`, worker
-menulis dua baris `sync_attempts` lalu mengirim keduanya:
+Adapter Notion/WhatsApp tetap mock (tidak ada integrasi nyata), tetapi isi artefaknya
+disusun LLM dengan persona per kanal bila `LLM_PROVIDER` dikonfigurasi; tanpa key,
+isinya template deterministik tanpa panggilan jaringan. Saat triase menghasilkan urgency
+`high` atau `critical`, worker menulis dua baris `sync_attempts` lalu mengirim keduanya:
 
-- **Notion** membuat tiket dengan judul `[URGENCY] kategori — nama pelanggan`, isi pesan
-  + ringkasan triase, dan URL mock di domain reserved `notion.invalid`. Artefaknya
-  disimpan di `sync_attempts.response`.
-- **WhatsApp** menyusun balasan ke nomor pengirim. Nomor disamarkan
+- **Notion** membuat tiket dengan judul `[URGENCY] kategori — nama pelanggan`, deskripsi
+  detail hasil persona analis operasional, dan URL mock di domain reserved
+  `notion.invalid`. Artefaknya disimpan di `sync_attempts.response`.
+- **WhatsApp** menyusun balasan bergaya CS ke nomor pengirim. Nomor disamarkan
   (`+6281******890`) baik di log maupun di dashboard; teks balasannya disimpan di
   `sync_attempts.response`.
 

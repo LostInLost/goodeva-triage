@@ -61,12 +61,15 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    `whatsapp`) dalam transaksi yang sama, lalu mencetak satu log
    `message triaged … sync_channels=…`.
 6. Worker sync klaim baris `pending`/`failed` yang due dengan `FOR UPDATE SKIP LOCKED`,
-   set `sending` + `leased_at`, panggil adapter. Adapter mock membangun artefak
-   deterministik: tiket Notion (judul, isi, URL mock) dan balasan WhatsApp (nomor
-   pengirim tersamarkan, teks balasan). Sukses → `sent` + `external_id` + `response`
-   (artefak tadi) dan satu log per kanal berisi `duration_ms`; gagal → `failed` + backoff,
-   atau `dead` setelah `SYNC_MAX_ATTEMPTS`. Baris `sending` yang lease-nya kedaluwarsa
-   dikembalikan ke `pending` oleh sweep.
+   set `sending` + `leased_at`, lalu susun artefak sesuai kanal. Bila LLM dikonfigurasi,
+   `ChannelContentWriter` memanggil LLM dengan persona kanal (Notion: tiket sangat detail;
+   WhatsApp: balasan CS), memvalidasi output dengan Zod, dan jatuh ke template
+   deterministik bila LLM gagal/timeout/output invalid. Adapter mock lalu "mengirim"
+   tiket Notion (judul, isi, URL mock) atau balasan WhatsApp (nomor pengirim tersamarkan).
+   Sukses → `sent` + `external_id` + `response` (artefak tadi) dan satu log per kanal
+   berisi `duration_ms`; gagal → `failed` + backoff, atau `dead` setelah
+   `SYNC_MAX_ATTEMPTS`. Baris `sending` yang lease-nya kedaluwarsa dikembalikan ke
+   `pending` oleh sweep.
 7. Dashboard membaca metrics + feed (join pesan, triase, sync), mengubah kategori
    (mencatat `audit_log`), dan me-retry sync `failed`/`dead` menjadi `pending`
    (menolak dengan `409` bila status tidak bisa di-retry). Feed mengembalikan waktu antre
@@ -91,6 +94,7 @@ sedangkan tipe nilai kolom diturunkan dari skema.
 | Database mati | health `503`; API mengembalikan error bertipe, bukan stack trace |
 | LLM timeout/5xx | triase selesai lewat fallback deterministik; pesan tidak hilang |
 | LLM provider dikonfigurasi tanpa key/model | warning saat boot, worker memakai mock |
+| Persona kanal timeout/invalid | artefak memakai template deterministik; sync tetap `sent` |
 | Filter Jev timeout/402/key kosong | fail-open: pesan langsung ke LLM, error dicatat di `filter_results` |
 | Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |
