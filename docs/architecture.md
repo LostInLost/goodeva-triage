@@ -57,6 +57,9 @@ sedangkan tipe nilai kolom diturunkan dari skema.
    secara default, atau provider OpenAI-compatible sesuai `LLM_PROVIDER` — output
    divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
    status menjadi `triaged`. Kegagalan provider → fallback deterministik.
+   `updated_at` sekaligus menjadi lease: baris `processing` yang worker-nya berhenti
+   dikembalikan ke `received` oleh sweep setelah 2× `TRIAGE_LEASE_MS`, dan hasil triase
+   dari klaim yang sudah dirampas dibuang sehingga satu pesan hanya punya satu hasil.
 5. Bila urgency `high`/`critical`, triase menulis dua baris `sync_attempts` (`notion`,
    `whatsapp`) dalam transaksi yang sama, lalu mencetak satu log
    `message triaged … sync_channels=…`.
@@ -99,6 +102,7 @@ sedangkan tipe nilai kolom diturunkan dari skema.
 | Filter salah membuang pesan | pesan tetap `filtered` dan terlihat; operator bisa "Triase manual" |
 | Notion/WhatsApp gagal | `failed` + `next_retry_at`; habis percobaan → `dead` |
 | Worker mati saat `sending` | lease `leased_at` kedaluwarsa → kembali `pending` |
+| Worker mati saat triase (`processing`) | klaim basi dikembalikan ke `received` oleh sweep; hasil worker lama dibuang (fencing) |
 | Webhook duplikat | `200` dengan data lama, tanpa efek samping kedua |
 | Event insiden duplikat | `Idempotency-Key` yang sama mengembalikan hasil pertama |
 

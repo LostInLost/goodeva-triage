@@ -260,8 +260,12 @@ dashboard -> api (metrics, feed, override, retry) -> same database
     `catch (e) {}`, no `as any`, and internal messages never leak to clients.
 12. **Crashed workers do not strand work.** Claiming a sync row sets `leased_at`. A row
     stuck in `sending` past `leased_at` plus twice the request timeout is returned to
-    `pending` on startup and by a periodic sweep. Without the lease, a worker crash
-    silently loses a notification the customer was promised.
+    `pending` on startup and by a periodic sweep. Claiming a triage row sets `updated_at`
+    as its lease; a `processing` row older than twice `TRIAGE_LEASE_MS` returns to
+    `received` by the triage sweep, and the late result of a reclaimed claim is discarded
+    by the guarded `processing -> triaged` update. Without the lease, a worker crash
+    silently loses a notification the customer was promised, or a message the customer
+    sent.
 13. **The pre-filter is opt-in and fail-open.** Jev may only answer "needs triage" and
     message kind; it never decides category, urgency, routing, or side effects. When
     `JEV_ENABLED=false`, the key is empty, or the filter errors, every message goes

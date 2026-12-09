@@ -19,14 +19,13 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  JEV_BASE_URL: z
-    .url()
-    .default('https://opencode.ai/inference/go/systemone/v1/systemone'),
+  JEV_BASE_URL: z.url().default('https://opencode.ai/inference/go/systemone/v1/systemone'),
   JEV_MODEL: z.string().default('jev-1.14'),
   JEV_API_KEY: z.string().optional(),
   JEV_SESSION_ID: z.preprocess(emptyToUndefined, z.uuid().optional()),
   JEV_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
   TRIAGE_POLL_MS: z.coerce.number().int().positive().default(1000),
+  TRIAGE_LEASE_MS: z.coerce.number().int().positive().default(60_000),
   SYNC_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   SYNC_POLL_MS: z.coerce.number().int().positive().default(1000),
   SYNC_LEASE_MS: z.coerce.number().int().positive().default(60_000),

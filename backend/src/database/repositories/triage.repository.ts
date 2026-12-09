@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, lt } from 'drizzle-orm';
 import type { DbHandle } from '../client';
 import { DB } from '../database.module';
 import type { IncomingMessageRow } from './incoming-messages.repository';
@@ -69,8 +69,28 @@ export class TriageRepository {
     });
   }
 
-  async saveResult(input: SaveTriageInput): Promise<void> {
-    await this.handle.db.transaction(async (tx) => {
+  /**
+   * Persists the triage result only while this worker still owns the claim. A sweep
+   * that reclaimed a stale `processing` row sets it back to `received`, so the guarded
+   * update matches nothing and the transaction writes no result.
+   */
+  async saveResult(input: SaveTriageInput): Promise<boolean> {
+    return this.handle.db.transaction(async (tx) => {
+      const claimed = await tx
+        .update(incomingMessages)
+        .set({ status: 'triaged', updatedAt: new Date() })
+        .where(
+          and(
+            eq(incomingMessages.id, input.messageRowId),
+            eq(incomingMessages.status, 'processing'),
+          ),
+        )
+        .returning({ id: incomingMessages.id });
+
+      if (claimed.length === 0) {
+        return false;
+      }
+
       await tx.insert(triageResults).values({
         messageId: input.messageRowId,
         category: input.output.category,
@@ -83,11 +103,6 @@ export class TriageRepository {
         latencyMs: input.latencyMs,
       });
 
-      await tx
-        .update(incomingMessages)
-        .set({ status: 'triaged', updatedAt: new Date() })
-        .where(eq(incomingMessages.id, input.messageRowId));
-
       if (input.channels.length > 0) {
         await tx
           .insert(syncAttempts)
@@ -99,6 +114,8 @@ export class TriageRepository {
           )
           .onConflictDoNothing();
       }
+
+      return true;
     });
   }
 
@@ -109,20 +126,39 @@ export class TriageRepository {
       .where(eq(incomingMessages.id, messageRowId));
   }
 
-  async saveFilterResult(input: SaveFilterInput): Promise<void> {
+  /**
+   * Writes the pre-triage decision once per message. When a reclaimed claim runs the
+   * filter again, the first decision wins so the stored row and the message status stay
+   * consistent, and the effective decision is returned instead of the new one.
+   */
+  async saveFilterResult(input: SaveFilterInput): Promise<'triage' | 'skip'> {
     const now = new Date();
 
-    await this.handle.db.transaction(async (tx) => {
-      await tx.insert(filterResults).values({
-        messageId: input.messageRowId,
-        decision: input.decision,
-        kind: input.kind,
-        confidence: input.confidence,
-        model: input.model,
-        rawResponse: input.rawResponse,
-        latencyMs: input.latencyMs,
-        error: input.error,
-      });
+    return this.handle.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(filterResults)
+        .values({
+          messageId: input.messageRowId,
+          decision: input.decision,
+          kind: input.kind,
+          confidence: input.confidence,
+          model: input.model,
+          rawResponse: input.rawResponse,
+          latencyMs: input.latencyMs,
+          error: input.error,
+        })
+        .onConflictDoNothing()
+        .returning({ id: filterResults.id });
+
+      if (inserted.length === 0) {
+        const [existing] = await tx
+          .select({ decision: filterResults.decision })
+          .from(filterResults)
+          .where(eq(filterResults.messageId, input.messageRowId))
+          .limit(1);
+
+        return existing?.decision ?? input.decision;
+      }
 
       if (input.decision === 'skip') {
         await tx
@@ -130,7 +166,22 @@ export class TriageRepository {
           .set({ status: 'filtered', updatedAt: now })
           .where(eq(incomingMessages.id, input.messageRowId));
       }
+
+      return input.decision;
     });
+  }
+
+  /** Returns stale `processing` rows to the queue so a crashed worker loses no message. */
+  async reclaimStale(now: Date, leaseMs: number): Promise<number> {
+    const cutoff = new Date(now.getTime() - leaseMs * 2);
+
+    const result = await this.handle.db
+      .update(incomingMessages)
+      .set({ status: 'received', updatedAt: now })
+      .where(and(eq(incomingMessages.status, 'processing'), lt(incomingMessages.updatedAt, cutoff)))
+      .returning({ id: incomingMessages.id });
+
+    return result.length;
   }
 
   async requeueForTriage(messageRowId: string): Promise<boolean> {

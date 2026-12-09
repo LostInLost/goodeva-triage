@@ -12,6 +12,7 @@ import {
   type TriageFilter,
 } from '../src/modules/triage/filter/filter-provider';
 import { TriageService } from '../src/modules/triage/triage.service';
+import { TriageRepository } from '../src/database/repositories/triage.repository';
 import {
   getFilterResult,
   getMessage,
@@ -92,6 +93,7 @@ const validOutput = {
 describe('triage pipeline', () => {
   let moduleRef: TestingModule;
   let triage: TriageService;
+  let repository: TriageRepository;
   const provider = new ScriptedProvider();
   const filter = new ScriptedFilter();
 
@@ -108,6 +110,7 @@ describe('triage pipeline', () => {
       .compile();
 
     triage = moduleRef.get(TriageService);
+    repository = moduleRef.get(TriageRepository);
   });
 
   beforeEach(async () => {
@@ -246,5 +249,94 @@ describe('triage pipeline', () => {
     expect(provider.calls).toBe(1);
     expect(await getFilterResult(id)).toMatchObject({ decision: 'triage' });
     expect((await getFilterResult(id))?.error).toContain('jev timeout');
+  });
+
+  it('reclaims a message stuck in processing and triages it once', async () => {
+    const { id } = await insertIncomingMessage({
+      status: 'processing',
+      updatedAt: new Date(Date.now() - 5 * 60_000),
+    });
+    provider.queue({ text: JSON.stringify(validOutput) });
+
+    expect(await triage.reclaimStale(60_000)).toBe(1);
+    expect((await getMessage(id))?.status).toBe('received');
+
+    expect(await triage.processNext()).toBe(true);
+    expect((await getMessage(id))?.status).toBe('triaged');
+    expect(await getTriageResult(id)).toMatchObject({ category: 'bug', source: 'llm' });
+    expect(provider.calls).toBe(1);
+  });
+
+  it('does not reclaim a claim that is still fresh', async () => {
+    const { id } = await insertIncomingMessage({
+      status: 'processing',
+      updatedAt: new Date(),
+    });
+
+    expect(await triage.reclaimStale(60_000)).toBe(0);
+    expect((await getMessage(id))?.status).toBe('processing');
+    expect(await triage.processNext()).toBe(false);
+  });
+
+  it('discards the result of a claim that was reclaimed meanwhile', async () => {
+    const { id } = await insertIncomingMessage({
+      status: 'processing',
+      updatedAt: new Date(Date.now() - 5 * 60_000),
+    });
+
+    expect(await triage.reclaimStale(60_000)).toBe(1);
+
+    const saved = await repository.saveResult({
+      messageRowId: id,
+      output: {
+        category: 'bug',
+        sentiment: 'negative',
+        urgency: 'high',
+        summary: 'Customer cannot complete checkout',
+      },
+      source: 'llm',
+      rawResponse: JSON.stringify(validOutput),
+      model: 'scripted-model',
+      latencyMs: 5,
+      channels: [],
+    });
+
+    expect(saved).toBe(false);
+    expect(await getTriageResult(id)).toBeUndefined();
+    expect((await getMessage(id))?.status).toBe('received');
+  });
+
+  it('keeps the first filter decision when a reclaimed message is filtered again', async () => {
+    const { id } = await insertIncomingMessage({
+      status: 'processing',
+      updatedAt: new Date(Date.now() - 5 * 60_000),
+    });
+
+    const first = await repository.saveFilterResult({
+      messageRowId: id,
+      decision: 'triage',
+      kind: 'complaint',
+      confidence: 0.92,
+      model: 'scripted-jev',
+      rawResponse: null,
+      latencyMs: 4,
+      error: null,
+    });
+    expect(first).toBe('triage');
+
+    const second = await repository.saveFilterResult({
+      messageRowId: id,
+      decision: 'skip',
+      kind: 'spam',
+      confidence: 0.95,
+      model: 'scripted-jev',
+      rawResponse: null,
+      latencyMs: 4,
+      error: null,
+    });
+
+    expect(second).toBe('triage');
+    expect(await getFilterResult(id)).toMatchObject({ decision: 'triage', kind: 'complaint' });
+    expect((await getMessage(id))?.status).toBe('processing');
   });
 });
