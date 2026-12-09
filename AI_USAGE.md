@@ -20,6 +20,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "Siapkan plan untuk init arsitektur" | Rencana Fase 0 (stack, skema, compose, verifikasi) |
 | "Coba audit, harusnya kalau chat nya setelah di triase muncul sebagai High atau Critical, dia akan membuat trigger notion dan whatsapp mock api…" | Audit jalur sync + perbaikan artefak mock (ADR-014) |
 | "tolong cek drizzle boundary, harusnya di impor ke repository bukan di module" | Audit + pemindahan repository ke `database/repositories/` + pagar ESLint (ADR-015) |
+| "select kategorinya selalu tidak memilih sesuai dengan kategori yang diberikan setelah triase… select malah pilih umum bukan bug" | Perbaikan sinkronisasi state kartu insiden + test regresi komponen |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -77,6 +78,10 @@ catatan di memory.
   (`$inferSelect`) sehingga lapisan database tidak mengimpor kontrak module, dan
   `no-restricted-imports` di ESLint menolak `drizzle-orm`/`database/schema` di luar
   `src/database/`. Nama kelas, wiring DI, query, dan kontrak HTTP tidak berubah.
+- Perbaikan kartu insiden: select kategori tidak lagi menyalin nilai pertama ke state
+  lokal, tetapi memakai draft operator di atas kategori server. Ditambah test regresi
+  komponen (Testing Library) yang terbukti gagal pada kode lama, alias `@` dan cleanup
+  otomatis di setup Vitest.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
@@ -91,6 +96,7 @@ catatan di memory.
 | `NOTION_MODE`/`WHATSAPP_MODE` tidak berpengaruh apa pun | env divalidasi & didokumentasikan, tetapi `sync.module.ts` selalu menyuntikkan mock | hapus kedua env dari skema, spec, `.env.example`, README sampai ada adapter real | typecheck + 73 test backend lulus |
 | Notion/WhatsApp "terkirim" tanpa bukti tiket/balasan | adapter mock hanya mengembalikan string id; `senderPhone` diabaikan; worker tidak mencetak log | adapter membangun artefak deterministik + `sync_attempts.response` + log terstruktur + tampilan dashboard (ADR-014) | DB, API, log, dan DOM diperiksa untuk pesan high dan low |
 | Tiga repository Drizzle hidup di `src/modules/*/` dan mengimpor `drizzle-orm` + `database/schema` | repository dibuat di dekat service-nya saat fase dashboard/sync/triase, tanpa penegak aturan layout; pemindahan apa adanya akan membalik arah dependensi | pindah ke `src/database/repositories/`, tipe enum turunan skema, bentuk input dideklarasikan repository, aturan ESLint `no-restricted-imports` (ADR-015) | tsc + lint 0 dengan uji negatif `eslint --stdin` pada `src/modules/probe.ts`; Docker: 73 test lulus, typecheck + lint container 0 |
+| Setelah triase, select kategori tetap "Umum" dan tombol "Simpan kategori" muncul padahal operator tidak mengubah apa pun | `useState(triage?.category ?? 'general_inquiry')` hanya menyalin nilai saat mount; kartu sudah mount ketika pesan masih `received` (`triage = null`), jadi hasil triase yang datang lewat refetch tidak pernah masuk ke state | ganti state salinan dengan draft operator: `draftCategory` + `category = draft ?? triage?.category ?? 'general_inquiry'`; tambah test regresi komponen | test komponen gagal pada kode lama dan lulus pada kode baru; live browser: kartu mount untriaged → 14 dtk kemudian select "Bug", tanpa tombol Simpan, "Kategori sesuai."; 18 test Vitest + typecheck + lint hijau |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.
