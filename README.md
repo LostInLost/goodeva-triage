@@ -252,6 +252,9 @@ REVIEW_NOTES.md   code review & analisis regresi Laravel (Bagian C)
 bukan hanya lewat ringkasan. Entri di dalamnya bertanda waktu; entri terbaru yang berlaku
 bila ada yang saling bertentangan.
 
+Repo ini publik dan branch `main` dilindungi: setiap perubahan masuk lewat pull request,
+force-push dan penghapusan branch diblokir.
+
 ## Troubleshooting
 
 | Gejala | Penyebab / solusi |
