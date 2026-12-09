@@ -239,12 +239,18 @@ biru/teal/rose untuk kategori.
 ## Struktur
 
 ```
-backend/   NestJS 11 + Drizzle ORM + PostgreSQL, runtime Bun
-frontend/  Next.js 15 App Router + TanStack Query + Tailwind + shadcn/ui
-docker/    init script Postgres (database test)
-docs/      arsitektur dan keputusan
-tests/     cross-service checks (fase berikutnya)
+backend/          NestJS 11 + Drizzle ORM + PostgreSQL, runtime Bun
+frontend/         Next.js 15 App Router + TanStack Query + Tailwind + shadcn/ui
+docker/           init script Postgres (database test)
+docs/             arsitektur dan keputusan
+tests/            cross-service checks (fase berikutnya)
+REVIEW_NOTES.md   code review & analisis regresi Laravel (Bagian C)
+.harness/memory/  catatan mentah kolaborasi AI (ringkasannya di AI_USAGE.md)
 ```
+
+`.harness/memory/` ikut di-commit supaya jejak prompt dan keputusan bisa diaudit langsung,
+bukan hanya lewat ringkasan. Entri di dalamnya bertanda waktu; entri terbaru yang berlaku
+bila ada yang saling bertentangan.
 
 ## Troubleshooting
 

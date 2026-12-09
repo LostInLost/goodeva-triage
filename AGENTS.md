@@ -323,7 +323,9 @@ Data model baseline: `incoming_messages` (`filter_bypass` marks a manual retriag
 
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 - One logical change per commit, including its migration and docs.
-- Never commit `.env`, `node_modules`, `.next`, `dist`, `.harness/`, or `pgdata`.
+- Never commit `.env`, `node_modules`, `.next`, `dist`, `pgdata`, or the working files
+  under `.harness/` (`.harness/tmp/`). `.harness/memory/` is committed on purpose so the
+  AI trail is auditable; it must never contain secrets, tokens, or real customer data.
 - Remote is GitHub. Use a branch and a pull request for anything beyond a trivial fix;
   `main` stays green.
 - Never force-push a branch that has been reviewed.
@@ -411,7 +413,9 @@ Docs ship in the same commit as the change. "I will document it later" is not al
 - `ai-bug` entries must state symptom, root cause, manual fix, and how it was verified.
 - `ai-prompt` entries must quote the prompt (short excerpt) and name the target files.
 - Never cite a prompt in `AI_USAGE.md` that has no memory entry. Never invent one.
-- Never commit raw memory. `.harness/` stays untracked; only the curated `AI_USAGE.md` ships.
+- `.harness/memory/` **is** committed: it is the raw trail behind `AI_USAGE.md`, kept so a
+  reviewer can audit the prompts and decisions directly. `AI_USAGE.md` stays the curated
+  summary. Before committing memory, scan for secrets, tokens, and real phone numbers.
 - At the end of each milestone: prune duplicates, group by tag, curate, then update
   `AI_USAGE.md`. State plainly what AI did **not** do (architecture, review, trade-offs).
 

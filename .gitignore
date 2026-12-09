@@ -7,7 +7,10 @@ dist/
 out/
 coverage/
 .cache/
-.harness/
+# Persistent AI memory ships with the repo (transparency); everything else in
+# .harness stays local.
+.harness/*
+!.harness/memory/
 pgdata/
 *.log
 .DS_Store

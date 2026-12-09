@@ -4,6 +4,9 @@ Dokumen ini merangkum penggunaan AI Coding Assistant selama pengerjaan. Isinya
 dikompilasi dari catatan persistent memory proyek (entri bertag `ai-usage`) pada akhir
 setiap milestone, bukan ditulis ulang dari ingatan.
 
+Catatan mentah yang menjadi sumber dokumen ini ikut di-commit di `.harness/memory/`
+agar bisa diaudit langsung tanpa harus percaya pada ringkasan ini.
+
 ## 1. Assistant yang digunakan
 
 - **DeepSeek Harness (agent)** — analisis instruksi, penyusunan `AGENTS.md`, scaffold
