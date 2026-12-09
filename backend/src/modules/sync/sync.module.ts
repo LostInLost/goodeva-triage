@@ -4,7 +4,7 @@ import { Clock } from '../../common/clock';
 import { MockNotionAdapter } from '../integrations/mock-notion.adapter';
 import { MockWhatsappAdapter } from '../integrations/mock-whatsapp.adapter';
 import { SYNC_ADAPTERS } from '../integrations/sync-adapter';
-import { SyncRepository } from './sync.repository';
+import { SyncRepository } from '../../database/repositories/sync.repository';
 import { SyncService } from './sync.service';
 import { SyncWorker } from './sync.worker';
 import { SYNC_POLICY, type SyncPolicy } from './sync.policy';
@@ -33,4 +33,3 @@ import { SYNC_POLICY, type SyncPolicy } from './sync.policy';
   exports: [SyncService, SyncWorker],
 })
 export class SyncModule {}
-

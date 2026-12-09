@@ -10,7 +10,7 @@ import {
   type SyncResult,
 } from '../src/modules/integrations/sync-adapter';
 import { SYNC_POLICY } from '../src/modules/sync/sync.policy';
-import { SyncRepository } from '../src/modules/sync/sync.repository';
+import { SyncRepository } from '../src/database/repositories/sync.repository';
 import { SyncService } from '../src/modules/sync/sync.service';
 import {
   insertSyncAttempt,
@@ -35,6 +35,7 @@ class FakeClock extends Clock {
 
 class ScriptedAdapter implements SyncAdapter {
   calls = 0;
+  lastPayload: SyncPayload | null = null;
   private steps: Array<'ok' | '429' | '500'> = [];
 
   constructor(readonly channel: SyncChannel) {}
@@ -45,10 +46,12 @@ class ScriptedAdapter implements SyncAdapter {
 
   reset(): void {
     this.calls = 0;
+    this.lastPayload = null;
     this.steps = [];
   }
 
   async send(payload: SyncPayload): Promise<SyncResult> {
+    this.lastPayload = payload;
     const step = this.steps[this.calls] ?? 'ok';
     this.calls += 1;
 
@@ -56,7 +59,14 @@ class ScriptedAdapter implements SyncAdapter {
       throw new Error(`external API responded with ${step}`);
     }
 
-    return { externalId: `${this.channel}-${payload.messageId}` };
+    return {
+      externalId: `${this.channel}-${payload.messageId}`,
+      response: {
+        title: `${this.channel} artifact for ${payload.messageId}`,
+        body: payload.messageText,
+        url: `https://mock.invalid/${payload.messageId}`,
+      },
+    };
   }
 }
 
@@ -106,6 +116,12 @@ describe('sync delivery', () => {
     const [row] = await listSyncAttempts(id);
     expect(row).toMatchObject({ status: 'sent', attempts: 1, channel: 'notion' });
     expect(row.externalId?.startsWith('notion-')).toBe(true);
+    expect(row.response).toMatchObject({ body: 'Aplikasi force close saat klik bayar' });
+    expect(notion.lastPayload).toMatchObject({
+      senderPhone: '+6281234567890',
+      messageText: 'Aplikasi force close saat klik bayar',
+      urgency: 'high',
+    });
   });
 
   it('retries a 429 and eventually succeeds', async () => {

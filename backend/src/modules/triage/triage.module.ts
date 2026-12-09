@@ -1,6 +1,6 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TriageRepository } from './triage.repository';
+import { TriageRepository } from '../../database/repositories/triage.repository';
 import { TriageService } from './triage.service';
 import { TriageWorker } from './triage.worker';
 import { LLM_PROVIDER } from './llm/llm-provider';

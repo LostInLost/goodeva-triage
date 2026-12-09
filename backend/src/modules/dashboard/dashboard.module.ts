@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { Clock } from '../../common/clock';
 import { DashboardController } from './dashboard.controller';
-import { DashboardRepository } from './dashboard.repository';
+import { DashboardRepository } from '../../database/repositories/dashboard.repository';
 import { DashboardService } from './dashboard.service';
 
 @Module({
@@ -9,4 +9,3 @@ import { DashboardService } from './dashboard.service';
   providers: [DashboardService, DashboardRepository, Clock],
 })
 export class DashboardModule {}
-

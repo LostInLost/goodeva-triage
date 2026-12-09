@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Clock } from '../../common/clock';
-import { DashboardRepository } from './dashboard.repository';
+import { DashboardRepository } from '../../database/repositories/dashboard.repository';
 import type { IncidentQuery } from './dashboard.schema';
 import type { TriageCategory } from '../triage/triage.schema';
 
@@ -72,6 +72,7 @@ export class DashboardService {
             attempts: sync.attempts,
             last_error: sync.lastError,
             external_id: sync.externalId,
+            response: sync.response,
           })),
       })),
       total,

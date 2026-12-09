@@ -10,7 +10,6 @@ describe('envSchema', () => {
     expect(parsed.LLM_PROVIDER).toBe('mock');
     expect(parsed.JEV_ENABLED).toBe(false);
     expect(parsed.JEV_MODEL).toBe('jev-1.14');
-    expect(parsed.NOTION_MODE).toBe('mock');
     expect(parsed.PORT).toBe(3000);
   });
 

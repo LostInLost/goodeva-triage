@@ -32,6 +32,7 @@ import type {
   TriageSentiment,
   TriageUrgency,
 } from '@/lib/api/types';
+import { describeSyncDelivery } from '@/lib/sync-delivery';
 import { Chip } from './chip';
 
 const CATEGORIES: TriageCategory[] = ['bug', 'billing', 'feature_request', 'general_inquiry'];
@@ -265,6 +266,7 @@ export function IncidentCard({
                 incident.syncs.map((sync) => {
                   const Icon = CHANNEL_ICON[sync.channel];
                   const canRetry = sync.status === 'failed' || sync.status === 'dead';
+                  const delivery = describeSyncDelivery(sync);
 
                   return (
                     <div key={sync.channel} className="space-y-0.5">
@@ -300,6 +302,13 @@ export function IncidentCard({
                           {sync.last_error && (
                             <span className="text-urg-critical-ink">{sync.last_error}</span>
                           )}
+                        </p>
+                      )}
+                      {delivery && (
+                        <p className="pl-5 text-[11px] text-muted-foreground">
+                          <span className="font-medium">{delivery.label}</span>
+                          {' · '}
+                          <span className="line-clamp-2">{delivery.detail}</span>
                         </p>
                       )}
                     </div>

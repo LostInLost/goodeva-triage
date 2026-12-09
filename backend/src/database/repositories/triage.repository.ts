@@ -1,22 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
-import type { DbHandle } from '../../database/client';
-import { DB } from '../../database/database.module';
-import type { IncomingMessageRow } from '../../database/repositories/incoming-messages.repository';
+import type { DbHandle } from '../client';
+import { DB } from '../database.module';
+import type { IncomingMessageRow } from './incoming-messages.repository';
 import { and, inArray } from 'drizzle-orm';
 import {
   filterResults,
   incomingMessages,
   syncAttempts,
   triageResults,
-} from '../../database/schema';
-import type { SyncChannel } from '../integrations/sync-adapter';
-import type { TriageOutput } from './triage.schema';
-import type { FilterKind } from './filter/filter-provider';
+  type FilterKind,
+  type SyncChannel,
+  type TriageCategory,
+  type TriageSentiment,
+  type TriageUrgency,
+} from '../schema';
 
 export interface SaveTriageInput {
   messageRowId: string;
-  output: TriageOutput;
+  output: {
+    category: TriageCategory;
+    sentiment: TriageSentiment;
+    urgency: TriageUrgency;
+    summary: string;
+  };
   source: 'llm' | 'fallback';
   rawResponse: string | null;
   model: string | null;

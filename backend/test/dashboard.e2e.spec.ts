@@ -77,6 +77,40 @@ describe('dashboard API', () => {
     expect(billing.body.items).toHaveLength(0);
   });
 
+  it('exposes the mock delivery artifact for each delivered sync', async () => {
+    const { id } = await insertTriagedMessage({ urgency: 'high' });
+    await insertSyncAttempt(id, 'notion', 'sent', {
+      title: '[HIGH] bug — Test Customer',
+      url: 'https://notion.invalid/pages/notion-page-1',
+    });
+    await insertSyncAttempt(id, 'whatsapp', 'sent', {
+      to: '+6281******890',
+      text: 'Halo Test Customer, laporan Anda diterima.',
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/dashboard/incidents?urgency=high')
+      .expect(200);
+
+    const syncs = response.body.items[0].syncs as Array<Record<string, unknown>>;
+    const notion = syncs.find((sync) => sync.channel === 'notion');
+    const whatsapp = syncs.find((sync) => sync.channel === 'whatsapp');
+
+    expect(notion?.response).toMatchObject({ title: '[HIGH] bug — Test Customer' });
+    expect(whatsapp?.response).toMatchObject({ to: '+6281******890' });
+  });
+
+  it('reports a null artifact for a sync that was not delivered yet', async () => {
+    const { id } = await insertTriagedMessage({});
+    await insertSyncAttempt(id, 'notion', 'pending');
+
+    const response = await request(app.getHttpServer())
+      .get('/api/dashboard/incidents')
+      .expect(200);
+
+    expect(response.body.items[0].syncs[0].response).toBeNull();
+  });
+
   it('rejects an invalid feed filter with 422', async () => {
     await request(app.getHttpServer())
       .get('/api/dashboard/incidents?urgency=urgent')

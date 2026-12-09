@@ -28,6 +28,7 @@ export interface IncidentSync {
   attempts: number;
   last_error: string | null;
   external_id: string | null;
+  response: Record<string, unknown> | null;
 }
 
 export interface IncidentFilter {

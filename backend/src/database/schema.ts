@@ -135,6 +135,8 @@ export const syncAttempts = pgTable(
     nextRetryAt: timestamp('next_retry_at', { withTimezone: true }).defaultNow().notNull(),
     leasedAt: timestamp('leased_at', { withTimezone: true }),
     externalId: text('external_id'),
+    // Provider response captured by the mock adapter: the created ticket or the reply.
+    response: jsonb('response').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -173,3 +175,13 @@ export const auditLog = pgTable(
   },
   (table) => [index('audit_log_entity_idx').on(table.entityType, table.entityId)],
 );
+
+// Values a column can actually hold. Repositories use these unions instead of importing
+// contract types from modules, so the dependency stays one-way: modules -> database.
+export type MessageStatus = (typeof incomingMessages.$inferSelect)['status'];
+export type TriageCategory = (typeof triageResults.$inferSelect)['category'];
+export type TriageSentiment = (typeof triageResults.$inferSelect)['sentiment'];
+export type TriageUrgency = (typeof triageResults.$inferSelect)['urgency'];
+export type FilterKind = (typeof filterResults.$inferSelect)['kind'];
+export type SyncChannel = (typeof syncAttempts.$inferSelect)['channel'];
+export type SyncStatus = (typeof syncAttempts.$inferSelect)['status'];

@@ -1,16 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, inArray } from 'drizzle-orm';
-import type { DbHandle } from '../../database/client';
-import { DB } from '../../database/database.module';
+import type { DbHandle } from '../client';
+import { DB } from '../database.module';
 import {
   auditLog,
   filterResults,
   incomingMessages,
   syncAttempts,
   triageResults,
-} from '../../database/schema';
-import type { TriageCategory } from '../triage/triage.schema';
-import type { IncidentQuery } from './dashboard.schema';
+  type MessageStatus,
+  type SyncChannel,
+  type SyncStatus,
+  type TriageCategory,
+  type TriageUrgency,
+} from '../schema';
+
+export interface FeedQuery {
+  status?: MessageStatus;
+  category?: TriageCategory;
+  urgency?: TriageUrgency;
+  limit: number;
+  offset: number;
+}
 
 export interface FeedRow {
   id: string;
@@ -18,7 +29,7 @@ export interface FeedRow {
   customerName: string;
   messageText: string;
   receivedAt: Date;
-  status: 'received' | 'processing' | 'triaged' | 'filtered' | 'failed';
+  status: MessageStatus;
   category: string | null;
   sentiment: string | null;
   urgency: string | null;
@@ -33,11 +44,12 @@ export interface FeedRow {
 
 export interface SyncRow {
   messageId: string;
-  channel: 'notion' | 'whatsapp';
-  status: 'pending' | 'sending' | 'sent' | 'failed' | 'dead';
+  channel: SyncChannel;
+  status: SyncStatus;
   attempts: number;
   lastError: string | null;
   externalId: string | null;
+  response: Record<string, unknown> | null;
 }
 
 @Injectable()
@@ -70,7 +82,7 @@ export class DashboardRepository {
     return { messageRows, categoryRows, urgencyRows, syncRows };
   }
 
-  async feed(query: IncidentQuery): Promise<{ rows: FeedRow[]; total: number }> {
+  async feed(query: FeedQuery): Promise<{ rows: FeedRow[]; total: number }> {
     const db = this.handle.db;
     const conditions = [
       query.status ? eq(incomingMessages.status, query.status) : undefined,
@@ -129,6 +141,7 @@ export class DashboardRepository {
         attempts: syncAttempts.attempts,
         lastError: syncAttempts.lastError,
         externalId: syncAttempts.externalId,
+        response: syncAttempts.response,
       })
       .from(syncAttempts)
       .where(inArray(syncAttempts.messageId, messageRowIds));
@@ -173,7 +186,7 @@ export class DashboardRepository {
     await this.handle.db.insert(auditLog).values(values);
   }
 
-  async findSync(messageRowId: string, channel: 'notion' | 'whatsapp') {
+  async findSync(messageRowId: string, channel: SyncChannel) {
     const [row] = await this.handle.db
       .select()
       .from(syncAttempts)

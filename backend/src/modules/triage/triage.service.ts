@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { classifyMessage } from './triage.fallback';
 import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
-import { TriageRepository } from './triage.repository';
+import { TriageRepository } from '../../database/repositories/triage.repository';
 import {
   LLM_PROVIDER,
   type LlmCompletion,
@@ -40,7 +40,7 @@ export class TriageService {
         return true;
       }
 
-      await this.triage(message.id, message.messageText);
+      await this.triage(message.id, message.messageId, message.messageText);
     } catch (error) {
       await this.repository.markFailed(message.id);
       throw error;
@@ -92,7 +92,7 @@ export class TriageService {
     }
   }
 
-  private async triage(messageRowId: string, text: string): Promise<void> {
+  private async triage(messageRowId: string, messageId: string, text: string): Promise<void> {
     const startedAt = Date.now();
     let completion: LlmCompletion | null = null;
     let rawResponse: string | null = null;
@@ -134,6 +134,10 @@ export class TriageService {
       latencyMs: Date.now() - startedAt,
       channels,
     });
+
+    this.logger.log(
+      `message triaged message_id=${messageId} urgency=${result.urgency} source=${source} sync_channels=${channels.length > 0 ? channels.join(',') : '-'}`,
+    );
   }
 
   private tryParse(raw: string): TriageOutput | null {
