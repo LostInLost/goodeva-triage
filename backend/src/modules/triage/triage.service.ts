@@ -2,17 +2,11 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { classifyMessage } from './triage.fallback';
 import { parseTriageOutput } from './triage.parser';
 import type { TriageOutput } from './triage.schema';
+import { Clock } from '../../common/clock';
 import { TriageRepository } from '../../database/repositories/triage.repository';
-import {
-  LLM_PROVIDER,
-  type LlmCompletion,
-  type LlmProvider,
-} from './llm/llm-provider';
+import { LLM_PROVIDER, type LlmCompletion, type LlmProvider } from './llm/llm-provider';
 import type { SyncChannel } from '../integrations/sync-adapter';
-import {
-  TRIAGE_FILTER,
-  type TriageFilter,
-} from './filter/filter-provider';
+import { TRIAGE_FILTER, type TriageFilter } from './filter/filter-provider';
 
 @Injectable()
 export class TriageService {
@@ -24,6 +18,7 @@ export class TriageService {
     @Optional()
     @Inject(TRIAGE_FILTER)
     private readonly filter: TriageFilter | null,
+    private readonly clock: Clock,
   ) {}
 
   /** Claims and triages one pending message. Returns false when the queue is empty. */
@@ -53,6 +48,11 @@ export class TriageService {
     return this.repository.requeueForTriage(messageRowId);
   }
 
+  /** Requeues `processing` rows whose worker died before writing a result. */
+  async reclaimStale(leaseMs: number): Promise<number> {
+    return this.repository.reclaimStale(this.clock.now(), leaseMs);
+  }
+
   private async applyFilter(messageRowId: string, text: string): Promise<boolean> {
     if (!this.filter) {
       return false;
@@ -63,7 +63,7 @@ export class TriageService {
     try {
       const decision = await this.filter.review(text);
 
-      await this.repository.saveFilterResult({
+      const stored = await this.repository.saveFilterResult({
         messageRowId,
         decision: decision.needsTriage ? 'triage' : 'skip',
         kind: decision.kind,
@@ -74,7 +74,7 @@ export class TriageService {
         error: null,
       });
 
-      return !decision.needsTriage;
+      return stored === 'skip';
     } catch (error) {
       // Fail open: a broken filter must never hide a customer message from triage.
       await this.repository.saveFilterResult({
@@ -121,11 +121,9 @@ export class TriageService {
     const source = output ? 'llm' : 'fallback';
     const result = output ?? classifyMessage(text);
     const channels: SyncChannel[] =
-      result.urgency === 'high' || result.urgency === 'critical'
-        ? ['notion', 'whatsapp']
-        : [];
+      result.urgency === 'high' || result.urgency === 'critical' ? ['notion', 'whatsapp'] : [];
 
-    await this.repository.saveResult({
+    const saved = await this.repository.saveResult({
       messageRowId,
       output: result,
       source,
@@ -134,6 +132,11 @@ export class TriageService {
       latencyMs: Date.now() - startedAt,
       channels,
     });
+
+    if (!saved) {
+      this.logger.warn(`message triage discarded message_id=${messageId} reason=claim-reclaimed`);
+      return;
+    }
 
     this.logger.log(
       `message triaged message_id=${messageId} urgency=${result.urgency} source=${source} sync_channels=${channels.length > 0 ? channels.join(',') : '-'}`,

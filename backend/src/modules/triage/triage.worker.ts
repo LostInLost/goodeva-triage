@@ -7,6 +7,7 @@ export class TriageWorker {
   private readonly logger = new Logger(TriageWorker.name);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
+  private lastReclaimAt = 0;
 
   constructor(
     private readonly triage: TriageService,
@@ -20,6 +21,7 @@ export class TriageWorker {
 
     this.running = true;
     this.logger.log('triage worker started');
+    void this.reclaimStale();
     this.schedule(0);
   }
 
@@ -50,6 +52,7 @@ export class TriageWorker {
     }
 
     try {
+      await this.reclaimIfDue();
       const processed = await this.triage.processNext();
       this.schedule(processed ? 0 : this.pollInterval());
     } catch (error) {
@@ -58,8 +61,28 @@ export class TriageWorker {
     }
   }
 
+  private async reclaimIfDue(): Promise<void> {
+    if (Date.now() - this.lastReclaimAt < this.leaseMs() / 2) {
+      return;
+    }
+
+    await this.reclaimStale();
+  }
+
+  private async reclaimStale(): Promise<void> {
+    const reclaimed = await this.triage.reclaimStale(this.leaseMs());
+    this.lastReclaimAt = Date.now();
+
+    if (reclaimed > 0) {
+      this.logger.warn(`reclaimed ${reclaimed} stale triage row(s)`);
+    }
+  }
+
+  private leaseMs(): number {
+    return this.config.get<number>('TRIAGE_LEASE_MS') ?? 60_000;
+  }
+
   private pollInterval(): number {
     return this.config.get<number>('TRIAGE_POLL_MS') ?? 1000;
   }
 }
-

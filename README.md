@@ -7,7 +7,8 @@ Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter
 > **Status: Fase 5 — filter Jev opsional, LLM provider configurable, simulator WhatsApp.**
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
 > idempotensi), filter pra-triase Jev (opt-in, fail-open), worker triase (LLM mock,
-> validasi output, fallback deterministik), worker sinkronisasi (mock, retry, dead
+> validasi output, fallback deterministik, lease + reclaim klaim yang macet), worker
+> sinkronisasi (mock, retry, dead
 > letter, lease, tiket Notion + balasan WhatsApp yang bisa diaudit), serta dashboard
 > Next.js untuk metrics, feed, override kategori, retry sync, dan triase manual untuk
 > pesan yang difilter.

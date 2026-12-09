@@ -268,3 +268,35 @@ kanal) sehingga worker lebih lama, tetapi tetap di bawah lease 60 dtk per baris 
 Tes offline tetap deterministik (unit test memakai `fetch` palsu), compose tanpa key tetap
 jalan lewat template, dan bukti persona ada di log `channel content generated` /
 `channel content fallback` serta di payload `sync_attempts.response`.
+
+## ADR-017 — Lease triase lewat `updated_at` dan fencing hasil
+
+**Konteks.** `claimNext()` hanya mengambil baris `received` dan requeue manual hanya
+melayani `filtered`/`failed`. Bila worker mati setelah klaim (status `processing`) dan
+sebelum menulis hasil, pesan itu tidak pernah diklaim ulang — bertentangan dengan
+invariant "crashed workers do not strand work" yang sampai saat itu hanya berlaku untuk
+`sync_attempts`.
+
+**Keputusan.** Klaim triase menulis `updated_at`, dan `updated_at` dipakai sebagai lease.
+Sweep triase mengembalikan `processing` yang lebih tua dari 2× `TRIAGE_LEASE_MS`
+(default 60 dtk) ke `received`, dijalankan saat worker start dan setiap setengah lease.
+Penulisan hasil memakai update kondisional `processing -> triaged` sebagai fencing: bila
+sweep sudah mengembalikan baris itu, update tidak mengenai apa pun, transaksi tidak
+menulis `triage_results`/`sync_attempts`, dan worker lama hanya mencatat log
+`triage discarded … reason=claim-reclaimed` tanpa `markFailed`. Filter juga aman diulang:
+`filter_results` ditulis dengan `onConflictDoNothing`, dan keputusan pertama yang menang
+(`saveFilterResult` mengembalikan keputusan tersimpan, bukan keputusan baru).
+
+**Alternatif yang ditolak.** (a) Menambah kolom `leased_at` di `incoming_messages`:
+migrasi baru tanpa manfaat karena `updated_at` hanya berubah saat klaim, sehingga sudah
+menjadi penanda lease yang sah. (b) Mengembalikan klaim basi ke `failed`: memaksa
+intervensi manual padahal triase aman diulang. (c) Tabel antrean triase terpisah:
+menduplikasi model `sync_attempts` dan menambah satu antrean untuk pekerjaan yang sama.
+(d) Sweep tanpa fencing: worker lama bisa menulis hasil kedua atau menabrak unique index
+`triage_results.message_id`.
+
+**Konsekuensi.** Tidak ada perubahan skema maupun kontrak HTTP; `TRIAGE_LEASE_MS` masuk
+ke skema env. Pekerjaan triase maksimum (filter 15 dtk + LLM 20 dtk + repair 20 dtk) harus
+tetap di bawah 2× lease. Pesan yang selalu membuat worker crash akan direclaim berulang
+dan terlihat sebagai log `warn`; pembatasan jumlah percobaan sengaja tidak ditambah karena
+memerlukan kolom baru.

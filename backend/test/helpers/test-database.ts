@@ -8,6 +8,7 @@ import {
   incomingMessages,
   syncAttempts,
   triageResults,
+  type MessageStatus,
 } from '../../src/database/schema';
 
 export function testDatabaseUrl(): string {
@@ -52,6 +53,8 @@ export async function countIncomingMessages(): Promise<number> {
 export async function insertIncomingMessage(values: {
   messageId?: string;
   messageText?: string;
+  status?: MessageStatus;
+  updatedAt?: Date;
 }): Promise<{ id: string }> {
   return withDatabase(async (db) => {
     const [row] = await db
@@ -63,6 +66,8 @@ export async function insertIncomingMessage(values: {
         messageText: values.messageText ?? 'Aplikasi force close saat klik bayar',
         receivedAt: new Date('2026-11-30T10:00:00Z'),
         rawPayload: {},
+        ...(values.status ? { status: values.status } : {}),
+        ...(values.updatedAt ? { updatedAt: values.updatedAt } : {}),
       })
       .returning({ id: incomingMessages.id });
 

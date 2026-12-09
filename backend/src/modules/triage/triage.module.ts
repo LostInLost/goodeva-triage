@@ -1,5 +1,6 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Clock } from '../../common/clock';
 import { TriageRepository } from '../../database/repositories/triage.repository';
 import { TriageService } from './triage.service';
 import { TriageWorker } from './triage.worker';
@@ -13,6 +14,7 @@ import { JevFilter } from './filter/jev.filter';
     TriageRepository,
     TriageService,
     TriageWorker,
+    Clock,
     {
       provide: LLM_PROVIDER,
       inject: [ConfigService],
