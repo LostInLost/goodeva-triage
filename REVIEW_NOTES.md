@@ -75,7 +75,7 @@ butuh perbaikan berbeda:
 | Dua pemilik | `NotificationService` (Laravel) dan layanan AI Triage sama-sama mengirim ke nomor pelanggan yang sama untuk event yang sama | Matriks kepemilikan: satu pengirim per jenis pesan |
 | Retry pasca-gagal | 500/timeout pada bagian 1 membuat pengirim mengulang, tanpa idempotensi | Kunci idempotensi per event, bukan per percobaan |
 | Guard transisi lemah | `delayed && $oldStatus !== 'delayed'` tidak menahan `delayed → processing → delayed`; dua request bersamaan lolos guard yang sama karena tidak ada lock/versi | Keputusan kirim berbasis transisi yang tercatat + penguncian |
-| Tanpa catatan bersama | Tidak ada pihak yang tahu pesan apa yang sudah terkirim ke nomor itu | Satu catatan outbound per nomor/topik dengan jendela dedupe |
+| Tanpa catatan bersama | Tidak ada pihak yang tahu pesan apa yang sudah terkirim ke nomor itu | Catatan pengiriman dengan identifier unik per kejadian (lihat 2.1) |
 
 **Detail yang memperparah kesan "aneh".**
 
@@ -98,10 +98,43 @@ butuh perbaikan berbeda:
 - **Bug template existing.** `"Halo{$order->customer_name}, …"` (baris 34) kehilangan
   spasi sehingga menjadi "HaloBudi, …" — memperkuat kesan pesan otomatis yang tidak rapi.
 
-**Rekomendasi.** Untuk rilis pertama, tetapkan satu pemilik: Laravel tetap satu-satunya
-pengirim pesan transaksional untuk event order, dan layanan AI hanya membuat tiket
-(atau sebaliknya, bila kelak channel dipusatkan di layanan AI). Double-reply lalu
-diselesaikan secara struktural, bukan dengan menambal template.
+### 2.1 Pengecekan identifier unik notifikasi
+
+**Pokok jawaban.** Sebagai penanganan double, tambahkan pengecekan identifier unik: bila
+notifikasi WhatsApp untuk kejadian itu sudah pernah dikirim, pengirim berikutnya tidak
+mengirim notifikasi lagi.
+
+Detail penerapannya:
+
+- **Identifier = identitas kejadian, bukan waktu.** Misalnya
+  `order:{id}:{old_status}->{new_status}`. Disimpan per kanal pada tabel
+  `notification_sends` dengan unique index `(event_key, channel)` — setara dengan pola
+  `sync_attempts` unik per `(message_id, channel)` yang sudah kami pakai.
+- **Klaim dulu, baru kirim.** Jangan cek-lalu-kirim (read-then-write) karena dua pemanggil
+  bisa sama-sama lolos pemeriksaan. Lakukan `INSERT` klaim di dalam transaksi; pemanggil
+  yang berhasil menyisipkan baris adalah satu-satunya yang berhak mengirim, yang kena
+  unique constraint melewati pengiriman.
+- **Dua fase.** `pending` saat diklaim, `sent` setelah provider menerima. Jika pengiriman
+  gagal, baris tetap `pending` supaya percobaan berikutnya masih bisa mengirim. Jika
+  proses mati setelah provider menerima tetapi sebelum status `sent`, masih ada celah
+  duplikat — karena itu idempotensi di sisi provider (message id/`Idempotency-Key`
+  pengiriman) tetap dipakai bila tersedia.
+- **Tetapkan siapa yang mengalah.** Contoh: pesan transaksional Laravel menang, balasan
+  otomatis layanan AI di-suppress untuk event yang sama; kebalikannya bila channel
+  dipusatkan di layanan AI. Tanpa presedensi, pengecekan hanya memindahkan balapan.
+- **Catatannya harus dibaca kedua pengirim.** Jika database kedua sistem terpisah,
+  catatan tinggal di pemilik channel (atau satu endpoint "sudah dinotifikasi?"), bukan
+  di dua tempat yang tidak sinkron.
+- **Beda dengan `Idempotency-Key` ke layanan AI.** Key itu mencegah insiden kedua;
+  catatan identifier ini mencegah pesan kedua. Keduanya dibutuhkan dan tidak saling
+  menggantikan.
+- **Test:** dua pemanggil bersamaan untuk event yang sama → tepat satu pesan; retry
+  setelah gagal → tetap satu pesan.
+
+**Rekomendasi.** Dua lapis, bukan salah satu: **struktural** — tetapkan satu pemilik
+pesan per jenis event (Laravel tetap pengirim transaksional untuk event order, layanan AI
+hanya membuat tiket); **teknis** — catatan identifier unik di atas menahan pengiriman
+kedua, termasuk dari retry dan request bersamaan.
 
 ---
 
@@ -169,9 +202,10 @@ Detail penerapannya:
 - [ ] Exception job terkirim ke Sentry dengan konteks dan tanpa PII.
 - [ ] Metrik + alarm untuk kegagalan job dan latensi `updateStatus`.
 - [ ] Satu pemilik pesan WhatsApp untuk event order (tidak ada double reply).
+- [ ] Catatan pengiriman dengan unique `(event_key, channel)`; klaim sebelum kirim.
 - [ ] Test: AI down (endpoint tetap sukses), AI lambat (latensi terjaga), kirim dua kali
-      (satu insiden), `status` tidak valid (ditolak tanpa efek samping), dua update
-      bersamaan (satu notifikasi).
+      (satu insiden, satu pesan), `status` tidak valid (ditolak tanpa efek samping), dua
+      update bersamaan (satu notifikasi).
 
 ---
 
