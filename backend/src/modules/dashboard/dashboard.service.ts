@@ -72,6 +72,7 @@ export class DashboardService {
             attempts: sync.attempts,
             last_error: sync.lastError,
             external_id: sync.externalId,
+            response: sync.response,
           })),
       })),
       total,

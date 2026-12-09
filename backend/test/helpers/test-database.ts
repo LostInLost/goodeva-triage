@@ -127,11 +127,17 @@ export async function insertSyncAttempt(
   messageRowId: string,
   channel: 'notion' | 'whatsapp',
   status: 'pending' | 'failed' | 'dead' | 'sent' = 'pending',
+  response?: Record<string, unknown>,
 ): Promise<{ id: string }> {
   return withDatabase(async (db) => {
     const [row] = await db
       .insert(syncAttempts)
-      .values({ messageId: messageRowId, channel, status })
+      .values({
+        messageId: messageRowId,
+        channel,
+        status,
+        ...(response ? { response } : {}),
+      })
       .returning({ id: syncAttempts.id });
     return row;
   });

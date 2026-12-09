@@ -18,6 +18,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "Coba analisis awal instruksi ini" | Pemetaan deliverable, temuan Bagian C, rencana fase |
 | "Buat draft struktur AGENTS.md" | Kerangka 10 bagian, lalu versi lengkap |
 | "Siapkan plan untuk init arsitektur" | Rencana Fase 0 (stack, skema, compose, verifikasi) |
+| "Coba audit, harusnya kalau chat nya setelah di triase muncul sebagai High atau Critical, dia akan membuat trigger notion dan whatsapp mock api…" | Audit jalur sync + perbaikan artefak mock (ADR-014) |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -62,7 +63,14 @@ catatan di memory.
   status, status/channel sync, jenis filter, sumber). Chip dan dropdown memakai label
   Indonesia; nilai enum mentah tetap dipakai untuk query/API. 3 test Vitest memastikan
   semua enum punya label dan tidak ada kategori mentah yang tampil.
-- Belum ada logika bisnis (ingest/triase/sync) pada fase ini.
+- Audit jalur `high`/`critical` → sync: enqueue, retry, dan dead letter sudah benar, tetapi
+  adapter mock hanya mengembalikan id. Perbaikan: `SyncPayload.messageText`,
+  `SyncResult.response` (`NotionTicket`/`WhatsappReply`), kolom `sync_attempts.response`,
+  `maskPhone` untuk nomor, log `message triaged`/`sync sent`, tampilan artefak di kartu
+  dashboard, dan penghapusan `NOTION_MODE`/`WHATSAPP_MODE` yang mati (ADR-014). Test baru:
+  `mask.spec.ts`, 2 spec adapter, 2 test dashboard e2e, perluasan sync e2e, dan
+  `sync-delivery.test.ts` di frontend. Verifikasi live: pesan high menghasilkan tiket
+  Notion + balasan WhatsApp tersamarkan di DB/API/DOM, pesan low tidak menghasilkan sync.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
@@ -74,6 +82,8 @@ catatan di memory.
 | Test e2e tidak pernah jalan | `.dockerignore` mengecualikan `test/`; nama `*-spec.ts` tidak cocok pola Bun | hapus exclusion, rename `*.spec.ts` | 3 test lulus |
 | `badge.tsx` gagal typecheck | CLI menulis `import { cn } from "cn"` | ganti ke `@/lib/utils` | typecheck + lint + build lulus |
 | Compose membawa kredensial default | fallback `postgres:postgres` di YAML dan `.env.example` | hapus fallback; `env_file: .env` + placeholder `change-me-local` | `docker compose config` lulus; env container terisi dari `.env`; image tanpa `.env` |
+| `NOTION_MODE`/`WHATSAPP_MODE` tidak berpengaruh apa pun | env divalidasi & didokumentasikan, tetapi `sync.module.ts` selalu menyuntikkan mock | hapus kedua env dari skema, spec, `.env.example`, README sampai ada adapter real | typecheck + 73 test backend lulus |
+| Notion/WhatsApp "terkirim" tanpa bukti tiket/balasan | adapter mock hanya mengembalikan string id; `senderPhone` diabaikan; worker tidak mencetak log | adapter membangun artefak deterministik + `sync_attempts.response` + log terstruktur + tampilan dashboard (ADR-014) | DB, API, log, dan DOM diperiksa untuk pesan high dan low |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.

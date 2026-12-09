@@ -1,0 +1,1 @@
+ALTER TABLE "sync_attempts" ADD COLUMN "response" jsonb;

@@ -25,8 +25,6 @@ export const envSchema = z.object({
   JEV_API_KEY: z.string().optional(),
   JEV_SESSION_ID: z.preprocess(emptyToUndefined, z.uuid().optional()),
   JEV_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
-  NOTION_MODE: z.enum(['mock', 'real']).default('mock'),
-  WHATSAPP_MODE: z.enum(['mock', 'real']).default('mock'),
   TRIAGE_POLL_MS: z.coerce.number().int().positive().default(1000),
   SYNC_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   SYNC_POLL_MS: z.coerce.number().int().positive().default(1000),

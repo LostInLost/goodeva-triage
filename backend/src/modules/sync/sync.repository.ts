@@ -7,7 +7,7 @@ import {
   syncAttempts,
   triageResults,
 } from '../../database/schema';
-import type { SyncChannel } from '../integrations/sync-adapter';
+import type { SyncChannel, SyncResponse } from '../integrations/sync-adapter';
 
 export interface ClaimedSync {
   id: string;
@@ -21,6 +21,7 @@ export interface SyncContext {
   messageId: string;
   senderPhone: string;
   customerName: string;
+  messageText: string;
   category: string;
   urgency: string;
   summary: string;
@@ -72,6 +73,7 @@ export class SyncRepository {
         messageId: incomingMessages.messageId,
         senderPhone: incomingMessages.senderPhone,
         customerName: incomingMessages.customerName,
+        messageText: incomingMessages.messageText,
         category: triageResults.category,
         urgency: triageResults.urgency,
         summary: triageResults.summary,
@@ -84,15 +86,19 @@ export class SyncRepository {
     return row ?? null;
   }
 
-  async markSent(id: string, externalId: string, now: Date): Promise<void> {
+  async markSent(
+    id: string,
+    params: { externalId: string; response: SyncResponse; now: Date },
+  ): Promise<void> {
     await this.handle.db
       .update(syncAttempts)
       .set({
         status: 'sent',
-        externalId,
+        externalId: params.externalId,
+        response: params.response,
         lastError: null,
         leasedAt: null,
-        updatedAt: now,
+        updatedAt: params.now,
       })
       .where(eq(syncAttempts.id, id));
   }

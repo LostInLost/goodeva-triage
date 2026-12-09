@@ -29,7 +29,7 @@ Dashboard (web) ──/api/*───────┘                     └─�
 | `incoming_messages` | Pesan mentah yang diterima | `message_id` unik |
 | `filter_results` | Keputusan filter pra-triase (Jev) per pesan | satu baris per pesan |
 | `triage_results` | Hasil triase terstruktur | satu baris per pesan |
-| `sync_attempts` | Antrean outbox per channel | unik (`message_id`,`channel`), indeks klaim (`status`,`next_retry_at`) |
+| `sync_attempts` | Antrean outbox per channel + artefak respons provider (`response`) | unik (`message_id`,`channel`), indeks klaim (`status`,`next_retry_at`) |
 | `incident_events` | Event dari aplikasi Laravel | `idempotency_key` unik |
 | `audit_log` | Jejak aksi manual | indeks (`entity_type`,`entity_id`) |
 
@@ -53,11 +53,15 @@ Enum yang dipakai: `triage_category`, `triage_sentiment`, `triage_urgency`,
    divalidasi Zod, satu kali repair, lalu `triage_results` disimpan dan
    status menjadi `triaged`. Kegagalan provider → fallback deterministik.
 5. Bila urgency `high`/`critical`, triase menulis dua baris `sync_attempts` (`notion`,
-   `whatsapp`) dalam transaksi yang sama.
+   `whatsapp`) dalam transaksi yang sama, lalu mencetak satu log
+   `message triaged … sync_channels=…`.
 6. Worker sync klaim baris `pending`/`failed` yang due dengan `FOR UPDATE SKIP LOCKED`,
-   set `sending` + `leased_at`, panggil adapter. Sukses → `sent` + `external_id`;
-   gagal → `failed` + backoff, atau `dead` setelah `SYNC_MAX_ATTEMPTS`. Baris `sending`
-   yang lease-nya kedaluwarsa dikembalikan ke `pending` oleh sweep.
+   set `sending` + `leased_at`, panggil adapter. Adapter mock membangun artefak
+   deterministik: tiket Notion (judul, isi, URL mock) dan balasan WhatsApp (nomor
+   pengirim tersamarkan, teks balasan). Sukses → `sent` + `external_id` + `response`
+   (artefak tadi) dan satu log per kanal; gagal → `failed` + backoff, atau `dead` setelah
+   `SYNC_MAX_ATTEMPTS`. Baris `sending` yang lease-nya kedaluwarsa dikembalikan ke
+   `pending` oleh sweep.
 7. Dashboard membaca metrics + feed (join pesan, triase, sync), mengubah kategori
    (mencatat `audit_log`), dan me-retry sync `failed`/`dead` menjadi `pending`
    (menolak dengan `409` bila status tidak bisa di-retry).

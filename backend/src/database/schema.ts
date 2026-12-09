@@ -135,6 +135,8 @@ export const syncAttempts = pgTable(
     nextRetryAt: timestamp('next_retry_at', { withTimezone: true }).defaultNow().notNull(),
     leasedAt: timestamp('leased_at', { withTimezone: true }),
     externalId: text('external_id'),
+    // Provider response captured by the mock adapter: the created ticket or the reply.
+    response: jsonb('response').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

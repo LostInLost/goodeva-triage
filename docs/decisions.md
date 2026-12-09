@@ -54,6 +54,11 @@ versi tidak dikarang karena payload Laravel tidak membawanya.
 mock adalah default, bukan fallback.
 **Konsekuensi.** Semua perilaku retry/dead letter bisa didemokan offline.
 
+**Pembaruan (2026-12-09).** Fault injection tidak hidup di adapter mock saat runtime;
+adapter mock deterministik, dan simulasi 429/500 terjadi lewat adapter palsu yang
+disuntikkan di test. Audit Fase 5 menemukan klaim "fault injection" di atas terlalu
+luas; ADR-014 memperbaiki bagian artefak mock dan menghapus saklar mode yang mati.
+
 ## ADR-007 — Next.js di Bun, fallback Node
 
 **Konteks.** Next.js belum menyatakan Bun sebagai runtime resmi untuk server produksi.
@@ -158,3 +163,37 @@ itu: memakai `LLM_SESSION_ID` bila diisi, atau membuat UUID otomatis saat base U
 mengarah ke `opencode.ai`. Diverifikasi nyata 2026-12-08 dengan model `beam-contributor`:
 jawaban JSON valid, `source=llm`, latency sekitar 2-3 detik per pesan; pesan dengan
 prompt injection tetap diklasifikasi normal dan tidak mengubah kontrak output.
+
+## ADR-014 — Mock integrasi menerbitkan artefak yang bisa diaudit
+
+**Konteks.** Audit Fase 5 menemukan dua celah pada sinkronisasi. Pertama,
+`NOTION_MODE`/`WHATSAPP_MODE` divalidasi oleh skema env dan didokumentasikan, tetapi tidak
+pernah dibaca: module selalu menyuntikkan mock — kelas cacat yang sama dengan ADR-013.
+Kedua, adapter mock hanya mengembalikan string id, sehingga klaim "Notion membuat tiket"
+dan "WhatsApp membalas ke nomor pengirim" tidak punya bukti yang bisa diperiksa: tidak ada
+judul/isi tiket, tidak ada tujuan/teks balasan, `senderPhone` diabaikan, dan worker tidak
+mencetak log apa pun.
+
+**Keputusan.** Adapter mock membangun artefak deterministik — `NotionTicket`
+(`title`/`body`/`url`) dan `WhatsappReply` (`to`/`text`) — lalu mengembalikannya bersama
+`externalId`. Kolom baru `sync_attempts.response` (jsonb, nullable) menyimpan respons
+provider itu, dan feed dashboard mengeksposnya sebagai `syncs[].response`. Nomor tujuan
+disamarkan dengan `maskPhone` di log maupun artefak; nomor penuh tetap hanya di
+`incoming_messages`. Worker mencetak satu baris log per kejadian
+(`sync sent`/`sync failed`/`sync dead`) berisi channel, `message_id`, `external_id`,
+nomor tersamarkan, dan `next_retry_at` bila retry. URL tiket memakai TLD reserved
+`.invalid` sehingga tidak mungkin menembak host nyata. `NOTION_MODE`/`WHATSAPP_MODE`
+dihapus sampai ada adapter real; mock adalah satu-satunya implementasi pada fase ini.
+
+**Alternatif yang ditolak.** (a) Server mock HTTP terpisah: menambah permukaan HTTP tanpa
+nilai uji, sementara worker sengaja tidak membutuhkan jaringan. (b) Menghitung ulang teks
+tiket/balasan di feed: bisa drift dari yang benar-benar dikirim. (c) Hanya log tanpa
+persistensi: bukti hilang saat container restart.
+
+**Konsekuensi.** Dashboard membuktikan tiket Notion dan balasan WhatsApp per kanal, dan
+log worker menjadi bukti urutan triase → sync. Retry/backoff/dead letter/lease tidak
+berubah. Integrasi real kelak memakai kolom respons yang sama (atau tabel outbox khusus)
+dan membutuhkan saklar mode lagi. Guard WhatsApp untuk integrasi nyata — abaikan pesan
+echo, opt-out, dedupe per `(phone, topic, window)` — belum diimplementasikan karena
+payload webhook belum membawa field tersebut; mock tidak melakukan I/O jaringan sehingga
+tidak dapat membuat loop balasan.

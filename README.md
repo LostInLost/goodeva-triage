@@ -8,8 +8,9 @@ Notion) dan mengirim balasan WhatsApp — dengan retry, backoff, dan dead letter
 > Yang sudah ada: `GET /api/health`, `POST /api/webhooks/incoming-message` (validasi,
 > idempotensi), filter pra-triase Jev (opt-in, fail-open), worker triase (LLM mock,
 > validasi output, fallback deterministik), worker sinkronisasi (mock, retry, dead
-> letter, lease), serta dashboard Next.js untuk metrics, feed, override kategori,
-> retry sync, dan triase manual untuk pesan yang difilter.
+> letter, lease, tiket Notion + balasan WhatsApp yang bisa diaudit), serta dashboard
+> Next.js untuk metrics, feed, override kategori, retry sync, dan triase manual untuk
+> pesan yang difilter.
 
 ## Arsitektur singkat
 
@@ -74,8 +75,8 @@ docker compose exec api bunx drizzle-kit generate --name <name>
 ## Environment
 
 Semua variabel dibaca sekali oleh skema Zod di `backend/src/common/config/config.schema.ts`.
-Lihat [`.env.example`](.env.example). Default aman: `LLM_PROVIDER=mock`,
-`NOTION_MODE=mock`, `WHATSAPP_MODE=mock` — tidak perlu API key untuk menjalankan stack.
+Lihat [`.env.example`](.env.example). Default aman: `LLM_PROVIDER=mock` dan adapter
+integrasi selalu mock — tidak perlu API key atau akun eksternal untuk menjalankan stack.
 
 Compose mengimpor file `.env` lewat `env_file`, jadi nilai tidak ditulis di YAML dan tidak
 ikut ke dalam image. `.env` tidak pernah di-commit; repo hanya berisi `.env.example`
@@ -111,6 +112,30 @@ LLM. Jika Jev mati, timeout, atau key kosong, sistem **fail-open**: pesan tetap 
 LLM. Pesan yang difilter berstatus `filtered`, tetap terlihat di dashboard, dan bisa
 dikembalikan ke antrean lewat tombol **Triase manual**.
 
+### Sinkronisasi Notion & WhatsApp (mock)
+
+Adapter integrasi selalu mock pada fase ini: tanpa saklar mode, tanpa key, dan tanpa
+panggilan jaringan. Saat triase menghasilkan urgency `high` atau `critical`, worker
+menulis dua baris `sync_attempts` lalu mengirim keduanya:
+
+- **Notion** membuat tiket dengan judul `[URGENCY] kategori — nama pelanggan`, isi pesan
+  + ringkasan triase, dan URL mock di domain reserved `notion.invalid`. Artefaknya
+  disimpan di `sync_attempts.response`.
+- **WhatsApp** menyusun balasan ke nomor pengirim. Nomor disamarkan
+  (`+6281******890`) baik di log maupun di dashboard; teks balasannya disimpan di
+  `sync_attempts.response`.
+
+Kedua artefak tampil di kartu insiden dashboard dan pada field `syncs[].response` di
+`GET /api/dashboard/incidents`. Bukti urutan triase → sync ada di log worker:
+
+```bash
+docker compose logs worker | grep -E "message triaged|sync sent"
+```
+
+Mock tidak melakukan I/O jaringan, sehingga tidak ada risiko balasan berulang. Guard
+integrasi WhatsApp nyata (abaikan pesan echo, opt-out, dedupe per nomor/topik) belum
+diimplementasikan karena payload webhook belum membawa field tersebut; lihat ADR-014.
+
 ## API
 
 ### `POST /api/webhooks/incoming-message`
@@ -142,6 +167,9 @@ maksimal 4000 karakter.
 | `PATCH /api/dashboard/incidents/:id/triage` | Override kategori (`source=manual`, tercatat di `audit_log`) |
 | `POST /api/dashboard/incidents/:id/triage` | Requeue pesan `filtered`/`failed` agar ditriase ulang |
 | `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
+
+Setiap item feed membawa `syncs[]` (`channel`, `status`, `attempts`, `last_error`,
+`external_id`) dan `response` berisi artefak yang dikirim mock (`null` sebelum terkirim).
 
 ### Simulasi WhatsApp (UI)
 
