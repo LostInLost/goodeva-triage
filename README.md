@@ -124,6 +124,9 @@ docker compose exec api bun dist/database/migrate.js
 cd backend && bun node_modules/drizzle-kit/bin.cjs generate --name <nama-migrasi>
 ```
 
+CI (GitHub Actions, [`.github/workflows/tests.yml`](.github/workflows/tests.yml)) menjalankan
+dua perintah test yang sama: backend lewat `api-test` dan frontend lewat `web-test`.
+
 ## Environment
 
 Semua variabel dibaca sekali oleh skema Zod di

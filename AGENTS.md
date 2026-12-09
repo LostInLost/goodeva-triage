@@ -47,7 +47,7 @@ retry UI, Docker Compose, automated tests, README / REVIEW_NOTES / AI_USAGE.
 - Real WhatsApp or Notion integrations. Adapters default to deterministic mocks with
   fault injection.
 - Authentication systems, RBAC, WebSockets, GraphQL, microservices, Kubernetes, Redis,
-  CI pipelines beyond what already exists.
+  More CI than the single `tests` workflow. No deploy, release, or scheduled pipeline.
 
 **The boundary.** The existing Laravel app is only a *consumer* of this service. It
 would call `POST /api/incidents/order-status`. We design and document that contract;
@@ -190,6 +190,9 @@ Notes:
   can fetch a mismatched `drizzle-kit`, and the runtime/test image has no bind mount,
   so a file generated inside a container would be lost.
 - After a schema change, verify `down -v` then `up --build`, not an incremented volume.
+- CI is `.github/workflows/tests.yml`: it copies `.env.example` to `.env` and runs the same
+  two test commands (`api-test bun test`, `web-test bunx vitest run`). Do not add a second
+  test pipeline or a different runner without approval.
 
 ### MCP tooling (development only)
 

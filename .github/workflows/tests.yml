@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: backend and frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare the local env file
+        run: cp .env.example .env
+
+      - name: Backend tests (Postgres comes from the compose db service)
+        run: docker compose --profile test run --rm --build api-test bun test
+
+      - name: Frontend tests
+        run: docker compose --profile test run --rm --build web-test bunx vitest run
+
+      - name: Remove containers and volumes
+        if: always()
+        run: docker compose down -v
