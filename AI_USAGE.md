@@ -29,6 +29,7 @@ agar bisa diaudit langsung tanpa harus percaya pada ringkasan ini.
 | "gak, kan pengenku jev itu untuk classify mana chat yang urgensi, mana yang spam, baru nanti kalau sesuai kondisi bisa dilanjutkan ke LLM atau tidak sama sekali" | Gerbang Jev dua sinyal, validasi respons, dan bypass requeue manual (ADR-018, ADR-019) |
 | "Apakah injeksi reverse engineering prompt sudah di antisipasi? lihat screenshot" + "harusnya kefilter jev atau LLM(kalau jev mati)" | Audit prompt injection, perbaikan tiga lapis, dan bukti tanpa efek samping (ADR-020) |
 | "oke lanjut ke konfigurasi LLM, apakah url base sudah stabil apabila base url nya tidak dari OPENCODE?" | Audit resolusi `LLM_BASE_URL` + normalisasi URL + koreksi klaim README |
+| "oke sekarang tambahkan github action untuk pipeline cek, running test aja" | Workflow `tests`: test backend + frontend lewat compose, tanpa lint/typecheck |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -128,6 +129,10 @@ catatan di memory.
   ditempel, sedangkan query string ditolak (juga di skema Zod). Spec baru:
   `chat-completions.client.spec.ts` (normalisasi, endpoint ganda, query, header sesi
   OpenCode vs non-OpenCode) dan satu kasus `config.schema.spec.ts`.
+- CI `.github/workflows/tests.yml`: satu job menyalin `.env.example` → `.env`, menjalankan
+  suite backend lewat profil compose `api-test`, suite frontend lewat `web-test`, lalu
+  membersihkan stack. Memakai perintah kanonik AGENTS §4 supaya image, Postgres, dan
+  database `triage_test` sama dengan lokal; tanpa lint, typecheck, build, atau deploy.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
