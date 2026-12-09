@@ -115,9 +115,11 @@ export function IncidentCard({
 }: IncidentCardProps) {
   const triage = incident.triage;
   const filter = incident.filter;
-  const [category, setCategory] = useState<TriageCategory>(
-    triage?.category ?? 'general_inquiry',
-  );
+  // The server category only exists after triage finishes, and the card can mount while
+  // the message is still `received`. Keep a local draft for the operator's edit instead of
+  // copying the first (empty) server value into state, so the select follows triage.
+  const [draftCategory, setDraftCategory] = useState<TriageCategory | null>(null);
+  const category: TriageCategory = draftCategory ?? triage?.category ?? 'general_inquiry';
 
   const sentiment = triage ? SENTIMENT[triage.sentiment] : null;
   const categoryChanged = Boolean(triage) && category !== triage?.category;
@@ -218,7 +220,7 @@ export function IncidentCard({
                 id={`category-${incident.id}`}
                 className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={category}
-                onChange={(event) => setCategory(event.target.value as TriageCategory)}
+                onChange={(event) => setDraftCategory(event.target.value as TriageCategory)}
               >
                 {CATEGORIES.map((option) => (
                   <option key={option} value={option}>
