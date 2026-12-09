@@ -125,8 +125,12 @@ menulis dua baris `sync_attempts` lalu mengirim keduanya:
   (`+6281******890`) baik di log maupun di dashboard; teks balasannya disimpan di
   `sync_attempts.response`.
 
-Kedua artefak tampil di kartu insiden dashboard dan pada field `syncs[].response` di
-`GET /api/dashboard/incidents`. Bukti urutan triase → sync ada di log worker:
+Kartu insiden menampilkan state tiap kanal beserta waktunya (`Selesai dalam 3 dtk`,
+hitungan mundur retry untuk yang gagal, atau `Menunggu …`), dan tombol **Detail** membuka
+dialog berisi payload lengkap yang dikirim ke Notion/WhatsApp berikut JSON mentahnya.
+Data yang sama tersedia di `syncs[]` (`response`, `enqueued_at`, `sent_at`,
+`elapsed_seconds`, `retry_in_seconds`) pada `GET /api/dashboard/incidents`. Bukti urutan
+triase → sync ada di log worker:
 
 ```bash
 docker compose logs worker | grep -E "message triaged|sync sent"
@@ -168,8 +172,9 @@ maksimal 4000 karakter.
 | `POST /api/dashboard/incidents/:id/triage` | Requeue pesan `filtered`/`failed` agar ditriase ulang |
 | `POST /api/dashboard/incidents/:id/syncs/:channel/retry` | Retry sync `failed`/`dead` → `pending` |
 
-Setiap item feed membawa `syncs[]` (`channel`, `status`, `attempts`, `last_error`,
-`external_id`) dan `response` berisi artefak yang dikirim mock (`null` sebelum terkirim).
+Setiap item feed membawa `syncs[]`: `channel`, `status`, `attempts`, `last_error`,
+`external_id`, `response` (artefak yang dikirim mock, `null` sebelum terkirim), serta
+waktu `enqueued_at`, `sent_at`, `elapsed_seconds`, dan `retry_in_seconds`.
 
 ### Simulasi WhatsApp (UI)
 

@@ -98,6 +98,11 @@ describe('dashboard API', () => {
 
     expect(notion?.response).toMatchObject({ title: '[HIGH] bug — Test Customer' });
     expect(whatsapp?.response).toMatchObject({ to: '+6281******890' });
+    expect(typeof notion?.enqueued_at).toBe('string');
+    expect(typeof notion?.sent_at).toBe('string');
+    expect(typeof notion?.elapsed_seconds).toBe('number');
+    expect(notion?.elapsed_seconds as number).toBeGreaterThanOrEqual(0);
+    expect(notion?.retry_in_seconds).toBeNull();
   });
 
   it('reports a null artifact for a sync that was not delivered yet', async () => {
@@ -108,7 +113,24 @@ describe('dashboard API', () => {
       .get('/api/dashboard/incidents')
       .expect(200);
 
-    expect(response.body.items[0].syncs[0].response).toBeNull();
+    const sync = response.body.items[0].syncs[0] as Record<string, unknown>;
+    expect(sync.response).toBeNull();
+    expect(sync.sent_at).toBeNull();
+    expect(typeof sync.elapsed_seconds).toBe('number');
+  });
+
+  it('reports the retry countdown for a failed sync', async () => {
+    const { id } = await insertTriagedMessage({});
+    await insertSyncAttempt(id, 'whatsapp', 'failed');
+
+    const response = await request(app.getHttpServer())
+      .get('/api/dashboard/incidents')
+      .expect(200);
+
+    const sync = response.body.items[0].syncs[0] as Record<string, unknown>;
+    expect(sync.sent_at).toBeNull();
+    expect(typeof sync.retry_in_seconds).toBe('number');
+    expect(sync.retry_in_seconds as number).toBeGreaterThanOrEqual(0);
   });
 
   it('rejects an invalid feed filter with 422', async () => {

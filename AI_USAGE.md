@@ -21,6 +21,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "Coba audit, harusnya kalau chat nya setelah di triase muncul sebagai High atau Critical, dia akan membuat trigger notion dan whatsapp mock api…" | Audit jalur sync + perbaikan artefak mock (ADR-014) |
 | "tolong cek drizzle boundary, harusnya di impor ke repository bukan di module" | Audit + pemindahan repository ke `database/repositories/` + pagar ESLint (ADR-015) |
 | "select kategorinya selalu tidak memilih sesuai dengan kategori yang diberikan setelah triase… select malah pilih umum bukan bug" | Perbaikan sinkronisasi state kartu insiden + test regresi komponen |
+| "Bisa tambahkan state sinkron ke notion dan whatsapp gak? … tambahkan dialog detail agar bisa baca full data yang dikirim notion ataupun whatsapp" | Durasi sync per kanal + dialog payload lengkap |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -82,6 +83,12 @@ catatan di memory.
   lokal, tetapi memakai draft operator di atas kategori server. Ditambah test regresi
   komponen (Testing Library) yang terbukti gagal pada kode lama, alias `@` dan cleanup
   otomatis di setup Vitest.
+- State sinkron per kanal: feed dashboard kini mengembalikan `enqueued_at`, `sent_at`,
+  `elapsed_seconds`, dan `retry_in_seconds` yang dihitung server (`sync-timing.ts`), kartu
+  menampilkan durasi/hitungan mundur retry, dan tombol **Detail** membuka dialog payload
+  lengkap (tiket Notion / balasan WhatsApp) plus JSON mentah. Dialog memakai primitive
+  `Dialog` dari paket `radix-ui` yang sudah terpasang, jadi tidak ada dependency baru.
+  Log worker menambahkan `duration_ms` per pengiriman.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
