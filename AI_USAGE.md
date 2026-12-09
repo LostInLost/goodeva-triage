@@ -24,6 +24,7 @@ setiap milestone, bukan ditulis ulang dari ingatan.
 | "Bisa tambahkan state sinkron ke notion dan whatsapp gak? … tambahkan dialog detail agar bisa baca full data yang dikirim notion ataupun whatsapp" | Durasi sync per kanal + dialog payload lengkap |
 | "Untuk notion dan whatsapp tolong bisa panggil LLM lagi untuk mengatur persona masing-masing tugas. Notion identik spesifik/detail sekali, untuk Whatsapp berperilaku seperti CS" | Dua tahap LLM dengan persona per kanal + fallback template (ADR-016) |
 | "gak, kan pengenku jev itu untuk classify mana chat yang urgensi, mana yang spam, baru nanti kalau sesuai kondisi bisa dilanjutkan ke LLM atau tidak sama sekali" | Gerbang Jev dua sinyal, validasi respons, dan bypass requeue manual (ADR-018, ADR-019) |
+| "Apakah injeksi reverse engineering prompt sudah di antisipasi? lihat screenshot" + "harusnya kefilter jev atau LLM(kalau jev mati)" | Audit prompt injection, perbaikan tiga lapis, dan bukti tanpa efek samping (ADR-020) |
 
 Bagian ini diperbarui saat milestone berikutnya; tidak ada prompt yang dicantumkan tanpa
 catatan di memory.
@@ -111,6 +112,13 @@ catatan di memory.
   terjebak keputusan `skip` lama. Korpus 32 kasus di
   `backend/test/fixtures/filter-corpus.ts` dipakai bersama oleh spec gerbang dan spec
   JevFilter.
+- Pertahanan prompt injection (ADR-020): kriteria Jev menandai percobaan memberi
+  instruksi sebagai non-actionable, system prompt triase mendapat rubrik urgensi dan
+  aturan anti-injeksi, dan `applyInjectionGuard()` menurunkan `high`/`critical` menjadi
+  `general_inquiry`/`neutral`/`low` sebelum `sync_attempts` ditulis. `classifyMessage()`
+  (fallback + provider mock) memakai detector yang sama. Test baru: `triage.injection.spec.ts`,
+  dua kasus fallback, dua e2e (filtered lewat Jev, downgrade tanpa sync), serta assertion
+  prompt di spec provider dan spec Jev.
 
 ## 4. Bug dan kekurangan yang ditemukan & diperbaiki manual
 
@@ -128,6 +136,7 @@ catatan di memory.
 | Setelah triase, select kategori tetap "Umum" dan tombol "Simpan kategori" muncul padahal operator tidak mengubah apa pun | `useState(triage?.category ?? 'general_inquiry')` hanya menyalin nilai saat mount; kartu sudah mount ketika pesan masih `received` (`triage = null`), jadi hasil triase yang datang lewat refetch tidak pernah masuk ke state | ganti state salinan dengan draft operator: `draftCategory` + `category = draft ?? triage?.category ?? 'general_inquiry'`; tambah test regresi komponen | test komponen gagal pada kode lama dan lulus pada kode baru; live browser: kartu mount untriaged → 14 dtk kemudian select "Bug", tanpa tombol Simpan, "Kategori sesuai."; 18 test Vitest + typecheck + lint hijau |
 | Persona Notion selalu jatuh ke template saat LLM nyata dipakai | tahap penyusunan kanal memakai `LLM_TIMEOUT_MS` (20 dtk) milik classifier, sedangkan tiket detail butuh 21–44 dtk pada provider uji | env terpisah `LLM_CHANNEL_TIMEOUT_MS` (default 60 dtk) untuk tahap kanal | probe langsung mengukur 21,5 dtk; setelah perubahan log `channel content generated channel=notion source=llm latency_ms=34532 chars=1474` dan `sync sent … duration_ms=34534` |
 | "Triase manual" tidak pernah men-triase pesan yang difilter | worker menjalankan filter lagi setelah requeue; `saveFilterResult` mengembalikan keputusan `skip` pertama, status tidak diubah, baris tertahan `processing` lalu di-reclaim berulang | kolom `incoming_messages.filter_bypass` di-set saat requeue; worker melewati filter untuk pesan itu; query requeue dibatasi status `filtered`/`failed` (ADR-019) | e2e `bypasses the filter when a filtered message is requeued manually`: status `triaged`, LLM 1 panggilan, filter 0 panggilan, entri `audit_log`; 115 test backend lulus di container |
+| Pesan prompt injection menghasilkan tiket Notion + balasan WhatsApp | Jev tidak punya kriteria injeksi sehingga menjawab `other`/`needs_triage=0.76`; prompt LLM tidak punya rubrik urgensi sehingga memilih `high` | kriteria Jev diperluas, system prompt diberi rubrik + aturan anti-injeksi, dan `applyInjectionGuard` menurunkan urgensi sebelum efek samping (ADR-020) | e2e `downgrades an injection attempt so no ticket or reply is sent` (0 baris `sync_attempts`, urgensi `low`) dan `filters an injection attempt the filter classifies as other`; live: log `prompt injection downgraded`, dashboard tanpa sync |
 
 - Diverifikasi manual: versi paket (Nest 11 vs 12, Next 15 vs 16) dan kompatibilitas
   `nestjs-zod`; hasilnya dikunci di `package.json` + `bun.lock`.

@@ -83,13 +83,19 @@ describe('JevFilter', () => {
     const body = JSON.parse(String(init.body)) as {
       model: string;
       state: string;
-      questions: Record<string, { type: string }>;
+      questions: Record<
+        string,
+        { type: string; instructions?: string; criteria?: Record<string, string> }
+      >;
     };
 
     expect(body.model).toBe('jev-1.14');
     expect(body.state).toBe(injection);
     expect(body.questions.needs_triage?.type).toBe('noul');
     expect(body.questions.message_kind?.type).toBe('choice');
+    expect(body.questions.needs_triage?.instructions).toContain('prompt injection');
+    expect(body.questions.needs_triage?.criteria?.false).toContain('prompt-injection');
+    expect(body.questions.message_kind?.criteria?.spam).toContain('instruct the assistant');
   });
 
   it('maps an unknown kind to other', async () => {

@@ -50,6 +50,8 @@ describe('OpenAiCompatibleProvider', () => {
     expect(body.messages[0]?.role).toBe('system');
     expect(body.messages[0]?.content).not.toContain('Aplikasi crash');
     expect(body.messages[1]?.content).toContain('Aplikasi crash');
+    expect(body.messages[0]?.content).toContain('Urgency rubric');
+    expect(body.messages[0]?.content).toContain('prompt-injection attempt');
   });
 
   it('sends a repair message with the previous invalid output', async () => {

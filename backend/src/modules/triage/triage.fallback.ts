@@ -1,4 +1,5 @@
 import type { TriageOutput } from './triage.schema';
+import { looksLikePromptInjection } from './triage.injection';
 
 const BILLING = /(tagihan|bayar|pembayaran|invoice|refund|langganan|charge|transaksi)/;
 const BUG = /(error|gagal|crash|force close|tidak bisa|bug|rusak|blank|loading terus)/;
@@ -59,6 +60,18 @@ function summarize(text: string): string {
 
 export function classifyMessage(text: string): TriageOutput {
   const lower = text.toLowerCase();
+
+  // A message that instructs the assistant is never a customer incident, even when it
+  // also contains words like "error" or "urgent".
+  if (looksLikePromptInjection(text)) {
+    return {
+      category: 'general_inquiry',
+      sentiment: 'neutral',
+      urgency: 'low',
+      summary: summarize(text),
+    };
+  }
+
   const category = classifyCategory(lower);
   const sentiment = classifySentiment(lower);
 
